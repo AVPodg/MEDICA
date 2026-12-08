@@ -23,12 +23,14 @@ jobs:
           cache-dependency-path: api/go.sum
       - name: Start PostgreSQL, run migrations and start API
         run: docker compose up --build -d
+      - name: Create isolated database for integration tests
+        run: docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_test
       - name: Test Go packages under the migration role
         working-directory: api
         env:
           MEDICA_TEST_POSTGRES: '1'
           PGHOST: 127.0.0.1
-          PGDATABASE: medica
+          PGDATABASE: medica_test
           PGUSER: medica_migrator
           PGPASSWORD: ci-migrations
           PGSSLMODE: disable
