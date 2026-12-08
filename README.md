@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # MEDICA
 
 ## Запуск API
