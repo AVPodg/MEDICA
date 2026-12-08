@@ -3,7 +3,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY main.go .
-COPY cmd/migrate/main.go ./cmd/migrate/
+COPY cmd/migrate/ ./cmd/migrate/
 RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-api .
 RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-migrate ./cmd/migrate
 
