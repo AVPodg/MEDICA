@@ -4,6 +4,7 @@ volumes:
 services: 
   db:
     image: postgres:17
+    command: ["postgres", "-c", "timezone=Europe/Moscow"]
     environment:
       POSTGRES_DB: ${DB_NAME-medica}
       POSTGRES_USER: ${DB_ADMIN_USER-postgres}
