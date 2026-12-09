@@ -97,6 +97,15 @@ func TestApplicationAccess(t *testing.T) {
 			}
 		}
 	})
+	t.Run("weekly_workload_readable_after_access_refresh", func(t *testing.T) {
+		if _, err := owner.ExecContext(operationContext, "REFRESH MATERIALIZED VIEW public.weekly_doctor_workload"); err != nil {
+			t.Fatal(err)
+		}
+		var count int
+		if err := app.QueryRowContext(operationContext, "SELECT count(*) FROM public.weekly_doctor_workload").Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("directory_crud", func(t *testing.T) {
 		for _, testCase := range []struct{ table, insert, update string }{
 			{"specialty", "INSERT INTO public.specialty(name) VALUES ('CRUD specialty') RETURNING specialty_id", "name = 'Updated specialty'"},
