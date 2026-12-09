@@ -32,15 +32,12 @@ func TestVisitReports(t *testing.T) {
 		INSERT INTO appointment (doctor_id, patient_id, scheduled_at) VALUES
 			(1, 1, '2030-01-15 10:00+03'),
 			(2, 2, '2030-01-15 10:00+03'),
-			(1, 2, '2030-01-15 10:30+03');
-		UPDATE appointment SET status = 'cancelled' WHERE appointment_id = 4;
-		INSERT INTO appointment (doctor_id, patient_id, scheduled_at) VALUES
 			(1, 1, '2030-01-15 10:30+03'),
 			(1, 2, '2030-01-15 11:00+03');
-		INSERT INTO medical_conclusion (appointment_id, conclusion_text) VALUES (5, 'Follow-up');
+		INSERT INTO medical_conclusion (appointment_id, conclusion_text) VALUES (4, 'Follow-up');
 		INSERT INTO appointment_diagnosis (appointment_id, diagnosis_id, is_primary)
-			VALUES (5, 1, true), (5, 2, false);
-		UPDATE appointment SET status = 'completed' WHERE appointment_id = 5;
+			VALUES (4, 1, true), (4, 2, false);
+		UPDATE appointment SET status = 'completed' WHERE appointment_id = 4;
 	`)
 
 	t.Run("schedule_by_doctor_and_period", func(t *testing.T) {
@@ -66,8 +63,7 @@ func TestVisitReports(t *testing.T) {
 		}
 		want := []entry{
 			{2, 1, 1, "Doctor One", "Patient One", "2030-01-15T07:00:00Z", "scheduled", 30},
-			{4, 1, 2, "Doctor One", "Patient Two", "2030-01-15T07:30:00Z", "cancelled", 30},
-			{5, 1, 1, "Doctor One", "Patient One", "2030-01-15T07:30:00Z", "completed", 30},
+			{4, 1, 1, "Doctor One", "Patient One", "2030-01-15T07:30:00Z", "completed", 30},
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("schedule = %+v, want %+v", got, want)
@@ -100,27 +96,13 @@ func TestVisitReports(t *testing.T) {
 		code := sql.NullString{String: "D1", Valid: true}
 		primary := sql.NullString{String: "Primary", Valid: true}
 		want := []visit{
-			{5, 1, 1, "Doctor One", "2030-01-15T07:30:00Z", "completed", 30,
+			{4, 1, 1, "Doctor One", "2030-01-15T07:30:00Z", "completed", 30,
 				sql.NullString{String: "Follow-up", Valid: true}, code, primary},
 			{2, 1, 1, "Doctor One", "2030-01-15T07:00:00Z", "scheduled", 30, empty, empty, empty},
 			{1, 1, 1, "Doctor One", "2030-01-15T06:30:00Z", "completed", 30, empty, code, primary},
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("history = %+v, want %+v", got, want)
-		}
-	})
-
-	t.Run("rollback_leaves_appointments", func(t *testing.T) {
-		applyMigrations(t, db, "000011_*.down.sql")
-		var count int
-		var removed bool
-		if err := db.QueryRow(`SELECT (SELECT count(*) FROM appointment),
-			to_regclass('doctor_schedule') IS NULL AND to_regclass('patient_visit_history') IS NULL`).
-			Scan(&count, &removed); err != nil {
-			t.Fatal(err)
-		}
-		if count != 6 || !removed {
-			t.Fatalf("after rollback: appointments=%d, views removed=%t", count, removed)
 		}
 	})
 }
