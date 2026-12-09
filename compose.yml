@@ -17,6 +17,7 @@ services:
      - pgdata:/var/lib/postgresql/data
      - ./db/create-app-role.sql:/docker-entrypoint-initdb.d/10-create-app-role.sql:ro
      - ./db/create-migration-role.sql:/docker-entrypoint-initdb.d/20-create-migration-role.sql:ro
+     - ./db/configure-schema-access.sql:/docker-entrypoint-initdb.d/30-configure-schema-access.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
       interval: 5s
@@ -35,6 +36,7 @@ services:
       PGPORT: "${DB_PORT:-5432}"
       PGDATABASE: ${DB_NAME-medica}
       PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      DB_APP_USER: ${DB_APP_USER:-medica_app}
       PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
       PGSSLMODE: disable
       PGCONNECT_TIMEOUT: "5"
