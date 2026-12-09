@@ -1,0 +1,8 @@
+\set ON_ERROR_STOP on
+\getenv app_user DB_APP_USER
+
+BEGIN;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM :"app_user";
+GRANT USAGE ON SCHEMA public TO :"app_user";
+COMMIT;
