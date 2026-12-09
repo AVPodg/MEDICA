@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/AVPodg/MEDICA/api/internal/directory"
 	_ "github.com/lib/pq"
 )
 
@@ -37,6 +38,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(database.PingContext))
+	directory.Register(mux, directory.NewPostgresStore(database))
 	server := &http.Server{
 		Addr:              ":8000",
 		Handler:           mux,
