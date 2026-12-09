@@ -85,6 +85,18 @@ func TestApplicationAccess(t *testing.T) {
 		t.Fatalf("expected different real application and migration connections: app=%s, migration=%s", actualUser, migrationUser)
 	}
 
+	t.Run("report_views_remain_readable_after_access_refresh", func(t *testing.T) {
+		for _, view := range []string{"doctor_schedule", "patient_visit_history"} {
+			var id int
+			if err := app.QueryRowContext(ctx,
+				"SELECT appointment_id FROM public."+view+" WHERE appointment_id=1001").Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			if id != 1001 {
+				t.Fatalf("%s: got appointment %d, want 1001", view, id)
+			}
+		}
+	})
 	t.Run("directory_crud", func(t *testing.T) {
 		for _, tc := range []struct{ table, insert, update string }{
 			{"specialty", "INSERT INTO public.specialty(name) VALUES ('CRUD specialty') RETURNING specialty_id", "name = 'Updated specialty'"},
