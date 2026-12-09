@@ -32,5 +32,15 @@ func runMigrations(ctx context.Context, directory string) error {
 	}
 	defer conn.Close()
 
-	return applyPendingMigrations(ctx, conn, directory)
+	appRole := os.Getenv("DB_APP_USER")
+	if appRole == "" {
+		appRole = "medica_app"
+	}
+	if _, err := conn.ExecContext(ctx, "SELECT set_config('medica.app_role', $1, false)", appRole); err != nil {
+		return err
+	}
+	if err := applyPendingMigrations(ctx, conn, directory); err != nil {
+		return err
+	}
+	return refreshApplicationAccess(ctx, conn, appRole)
 }
