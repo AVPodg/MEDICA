@@ -59,7 +59,11 @@ func seedVisit(t *testing.T, db *sql.DB) {
 func scheduledVisit(t *testing.T) *sql.DB {
 	t.Helper()
 	db := newTestSchema(t)
-	applyMigrations(t, db, "*.up.sql")
+	// These tests isolate status rules in their own schema. Audit/access
+	// migrations target public and are covered by the audit integration suite.
+	for _, pattern := range []string{"000001_*.up.sql", "000002_*.up.sql", "000006_*.up.sql"} {
+		applyMigrations(t, db, pattern)
+	}
 	seedVisit(t, db)
 	return db
 }
