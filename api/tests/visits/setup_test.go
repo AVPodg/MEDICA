@@ -2,17 +2,14 @@ package visits
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/lib/pq"
 )
 
-func newDatabase(t *testing.T) *sql.DB {
+func newTestSchema(t *testing.T) *sql.DB {
 	t.Helper()
 	if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
 		t.Skip("set MEDICA_TEST_POSTGRES=1 and PG* to run PostgreSQL tests")
@@ -61,7 +58,7 @@ func seedVisit(t *testing.T, db *sql.DB) {
 
 func scheduledVisit(t *testing.T) *sql.DB {
 	t.Helper()
-	db := newDatabase(t)
+	db := newTestSchema(t)
 	applyMigrations(t, db, "*.up.sql")
 	seedVisit(t, db)
 	return db
@@ -71,24 +68,5 @@ func execSQL(t *testing.T, db *sql.DB, query string, args ...any) {
 	t.Helper()
 	if _, err := db.Exec(query, args...); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func requireSQLState(t *testing.T, err error, code string) {
-	t.Helper()
-	var pgErr *pq.Error
-	if !errors.As(err, &pgErr) || string(pgErr.Code) != code {
-		t.Fatalf("want SQLSTATE %s, got %v", code, err)
-	}
-}
-
-func requireQueryValue(t *testing.T, db *sql.DB, query, want string) {
-	t.Helper()
-	var got string
-	if err := db.QueryRow(query).Scan(&got); err != nil {
-		t.Fatal(err)
-	}
-	if got != want {
-		t.Fatalf("%s: got %q, want %q", query, got, want)
 	}
 }
