@@ -12,32 +12,31 @@ import (
 )
 
 func health(ping func(context.Context) error) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	return func(response http.ResponseWriter, request *http.Request) {
+		operationContext, cancel := context.WithTimeout(request.Context(), 3*time.Second)
 		defer cancel()
 
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		if err := ping(ctx); err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			io.WriteString(w, `{"status":"unavailable"}`)
+		response.Header().Set("Content-Type", "application/json")
+		response.Header().Set("Cache-Control", "no-store")
+		if err := ping(operationContext); err != nil {
+			response.WriteHeader(http.StatusServiceUnavailable)
+			io.WriteString(response, `{"status":"unavailable"}`)
 			return
 		}
-		io.WriteString(w, `{"status":"ready"}`)
+		io.WriteString(response, `{"status":"ready"}`)
 	}
 }
 
 func main() {
-	// lib/pq reads the PG* connection settings supplied by Compose.
-	db, err := sql.Open("postgres", "")
+	database, err := sql.Open("postgres", "")
 	if err != nil {
 		log.Fatal("invalid PostgreSQL connection configuration")
 	}
-	defer db.Close()
-	db.SetMaxOpenConns(5)
+	defer database.Close()
+	database.SetMaxOpenConns(5)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health(db.PingContext))
+	mux.HandleFunc("GET /health", health(database.PingContext))
 	server := &http.Server{
 		Addr:              ":8000",
 		Handler:           mux,

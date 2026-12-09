@@ -1,9 +1,9 @@
-SELECT a.appointment_id, a.patient_id, a.doctor_id, a.scheduled_at
-FROM appointment AS a
-WHERE a.status = 'completed'
+SELECT appointment.appointment_id, appointment.patient_id, appointment.doctor_id, appointment.scheduled_at
+FROM appointment
+WHERE appointment.status = 'completed'
   AND NOT EXISTS (
       SELECT 1
-      FROM medical_conclusion AS mc
-      WHERE mc.appointment_id = a.appointment_id
+      FROM medical_conclusion
+      WHERE medical_conclusion.appointment_id = appointment.appointment_id
   )
-ORDER BY a.scheduled_at DESC, a.appointment_id DESC;
+ORDER BY appointment.scheduled_at DESC, appointment.appointment_id DESC;

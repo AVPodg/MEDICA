@@ -23,15 +23,15 @@ func newTestSchema(t *testing.T) *sql.DB {
 	execSQL(t, admin, "CREATE SCHEMA "+schema)
 	t.Cleanup(func() { execSQL(t, admin, "DROP SCHEMA "+schema+" CASCADE") })
 
-	db, err := sql.Open("postgres", "search_path="+schema)
+	database, err := sql.Open("postgres", "search_path="+schema)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
-	return db
+	t.Cleanup(func() { database.Close() })
+	return database
 }
 
-func applyMigrations(t *testing.T, db *sql.DB, pattern string) {
+func applyMigrations(t *testing.T, database *sql.DB, pattern string) {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join("..", "..", "..", "migrations", pattern))
 	if err != nil || len(files) == 0 {
@@ -42,13 +42,13 @@ func applyMigrations(t *testing.T, db *sql.DB, pattern string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		execSQL(t, db, string(sql))
+		execSQL(t, database, string(sql))
 	}
 }
 
-func seedVisit(t *testing.T, db *sql.DB) {
+func seedVisit(t *testing.T, database *sql.DB) {
 	t.Helper()
-	execSQL(t, db, `
+	execSQL(t, database, `
 		INSERT INTO specialty (name) VALUES ('Therapy');
 		INSERT INTO doctor (specialty_id, full_name, license_number) VALUES (1, 'Doctor', 'D1');
 		INSERT INTO patient (medical_record_number, full_name, birth_date) VALUES ('P1', 'Patient', '2000-01-01');
@@ -58,19 +58,18 @@ func seedVisit(t *testing.T, db *sql.DB) {
 
 func scheduledVisit(t *testing.T) *sql.DB {
 	t.Helper()
-	db := newTestSchema(t)
-	// These tests isolate status rules in their own schema. Audit/access
-	// migrations target public and are covered by the audit integration suite.
+	database := newTestSchema(t)
+
 	for _, pattern := range []string{"000001_*.up.sql", "000002_*.up.sql", "000006_*.up.sql"} {
-		applyMigrations(t, db, pattern)
+		applyMigrations(t, database, pattern)
 	}
-	seedVisit(t, db)
-	return db
+	seedVisit(t, database)
+	return database
 }
 
-func execSQL(t *testing.T, db *sql.DB, query string, args ...any) {
+func execSQL(t *testing.T, database *sql.DB, query string, args ...any) {
 	t.Helper()
-	if _, err := db.Exec(query, args...); err != nil {
+	if _, err := database.Exec(query, args...); err != nil {
 		t.Fatal(err)
 	}
 }

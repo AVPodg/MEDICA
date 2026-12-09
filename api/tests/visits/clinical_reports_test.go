@@ -1,19 +1,17 @@
 package visits
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 )
 
 func TestClinicalReports(t *testing.T) {
-	db := newTestSchema(t)
+	database := newTestSchema(t)
 	for _, pattern := range []string{"000001_*.up.sql", "000002_*.up.sql", "000006_*.up.sql"} {
-		applyMigrations(t, db, pattern)
+		applyMigrations(t, database, pattern)
 	}
-	execSQL(t, db, `
+	execSQL(t, database, `
         INSERT INTO specialty (name) VALUES ('Therapy'), ('Cardiology');
         INSERT INTO doctor (specialty_id, license_number, full_name)
             VALUES (1, 'D1', 'Doctor One'), (2, 'D2', 'Doctor Two');
@@ -46,23 +44,11 @@ func TestClinicalReports(t *testing.T) {
         UPDATE appointment SET status = 'completed' WHERE appointment_id BETWEEN 1 AND 5;
         UPDATE appointment SET status = 'cancelled' WHERE appointment_id = 7;
     `)
-	readQuery := func(t *testing.T, filename string) string {
-		t.Helper()
-		content, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "reports", filename))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(content)
-	}
 	const from = "2030-01-15 09:00+03"
 	const to = "2030-01-16 09:00+03"
 
 	t.Run("primary_diagnoses_at_frequency_threshold", func(t *testing.T) {
-		rows, err := db.Query(readQuery(t, "frequent_primary_diagnoses.sql"), 1, from, to, 2)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
+		rows := queryReport(t, database, "frequent_primary_diagnoses.sql", 1, from, to, 2)
 		type diagnosis struct {
 			id         int
 			code, name string
@@ -70,16 +56,16 @@ func TestClinicalReports(t *testing.T) {
 		}
 		var got []diagnosis
 		for rows.Next() {
-			var d diagnosis
-			if err := rows.Scan(&d.id, &d.code, &d.name, &d.visits); err != nil {
+			var diagnosisResult diagnosis
+			if err := rows.Scan(&diagnosisResult.id, &diagnosisResult.code, &diagnosisResult.name, &diagnosisResult.visits); err != nil {
 				t.Fatal(err)
 			}
-			got = append(got, d)
+			got = append(got, diagnosisResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		// Ровно порог включается. Вторичные диагнозы и неподходящие визиты не считаются.
+
 		want := []diagnosis{{1, "D1", "Primary", 2}}
 		if !slices.Equal(got, want) {
 			t.Fatalf("diagnoses = %+v, want %+v", got, want)
@@ -87,11 +73,7 @@ func TestClinicalReports(t *testing.T) {
 	})
 
 	t.Run("prescriptions_by_period_medication_and_specialty", func(t *testing.T) {
-		rows, err := db.Query(readQuery(t, "prescriptions_by_period.sql"), 1, from, to, "Test medication")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
+		rows := queryReport(t, database, "prescriptions_by_period.sql", 1, from, to, "Test medication")
 		type prescription struct {
 			id, appointmentID, patientID, doctorID, specialtyID int
 			doctor, start, medication, dose, unit               string
@@ -100,15 +82,15 @@ func TestClinicalReports(t *testing.T) {
 		}
 		var got []prescription
 		for rows.Next() {
-			var p prescription
+			var prescriptionResult prescription
 			var start time.Time
-			if err := rows.Scan(&p.id, &p.appointmentID, &p.patientID,
-				&p.doctorID, &p.doctor, &p.specialtyID, &start, &p.medication,
-				&p.dose, &p.unit, &p.timesPerDay, &p.durationDays, &p.instructions); err != nil {
+			if err := rows.Scan(&prescriptionResult.id, &prescriptionResult.appointmentID, &prescriptionResult.patientID,
+				&prescriptionResult.doctorID, &prescriptionResult.doctor, &prescriptionResult.specialtyID, &start, &prescriptionResult.medication,
+				&prescriptionResult.dose, &prescriptionResult.unit, &prescriptionResult.timesPerDay, &prescriptionResult.durationDays, &prescriptionResult.instructions); err != nil {
 				t.Fatal(err)
 			}
-			p.start = start.UTC().Format(time.RFC3339)
-			got = append(got, p)
+			prescriptionResult.start = start.UTC().Format(time.RFC3339)
+			got = append(got, prescriptionResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)

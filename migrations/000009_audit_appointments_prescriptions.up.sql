@@ -17,7 +17,6 @@ CREATE TABLE public.audit_log (
     )
 );
 
--- No foreign key on row_id: the audit must survive deletion of the source row.
 CREATE INDEX audit_log_row_idx ON public.audit_log (table_name, row_id, audit_id);
 
 CREATE FUNCTION public.audit_row_change()
@@ -37,13 +36,11 @@ BEGIN
         new_values := to_jsonb(NEW);
     END IF;
 
-    -- Each trigger supplies its table's primary key column as an argument.
     record_id := (COALESCE(new_values, old_values) ->> TG_ARGV[0])::bigint;
 
     INSERT INTO public.audit_log (table_name, row_id, operation, old_data, new_data)
     VALUES (TG_TABLE_NAME, record_id, TG_OP, old_values, new_values);
 
-    -- The return value of an AFTER trigger is ignored.
     RETURN NULL;
 END;
 $$;
