@@ -74,7 +74,6 @@ CREATE TABLE appointment_diagnosis (
         REFERENCES diagnosis (diagnosis_id) ON DELETE RESTRICT
 );
 
--- Частичный уникальный индекс: не более одного основного диагноза на приём.
 CREATE UNIQUE INDEX appointment_one_primary_diagnosis_uk
     ON appointment_diagnosis (appointment_id) WHERE is_primary;
 

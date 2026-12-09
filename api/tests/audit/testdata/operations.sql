@@ -1,5 +1,3 @@
--- Minimal test doubles for 05.2 when stages 03/04 have not been merged yet.
--- Real functions, when present, are tested instead of these doubles.
 CREATE FUNCTION public.book(bigint, bigint, timestamptz, integer, text)
 RETURNS bigint LANGUAGE sql AS $$
     INSERT INTO public.appointment(patient_id, doctor_id, scheduled_at, duration_minutes, complaint)

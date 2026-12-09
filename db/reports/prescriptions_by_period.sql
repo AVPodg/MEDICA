@@ -1,14 +1,22 @@
--- $1 — ID специальности, $2/$3 — начало/конец периода (timestamptz),
--- $4 — точное название препарата.
-SELECT p.prescription_id, app.appointment_id, app.patient_id,
-       d.doctor_id, d.full_name AS doctor_name, d.specialty_id,
-       app.scheduled_at, p.medication_name, p.single_dose, p.dose_unit,
-       p.times_per_day, p.duration_days, p.instructions
-FROM prescription AS p
-JOIN appointment AS app ON app.appointment_id = p.appointment_id
-JOIN doctor AS d ON d.doctor_id = app.doctor_id
-WHERE d.specialty_id = $1
-  AND app.scheduled_at >= $2::timestamptz
-  AND app.scheduled_at < $3::timestamptz
-  AND p.medication_name = $4
-ORDER BY app.scheduled_at, p.prescription_id;
+SELECT
+    prescription.prescription_id,
+    appointment.appointment_id,
+    appointment.patient_id,
+    doctor.doctor_id,
+    doctor.full_name AS doctor_name,
+    doctor.specialty_id,
+    appointment.scheduled_at,
+    prescription.medication_name,
+    prescription.single_dose,
+    prescription.dose_unit,
+    prescription.times_per_day,
+    prescription.duration_days,
+    prescription.instructions
+FROM prescription
+JOIN appointment ON appointment.appointment_id = prescription.appointment_id
+JOIN doctor ON doctor.doctor_id = appointment.doctor_id
+WHERE doctor.specialty_id = $1
+  AND appointment.scheduled_at >= $2::timestamptz
+  AND appointment.scheduled_at < $3::timestamptz
+  AND prescription.medication_name = $4
+ORDER BY appointment.scheduled_at, prescription.prescription_id;

@@ -1,17 +1,15 @@
 package visits
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 )
 
 func TestFollowupReports(t *testing.T) {
-	db := newTestSchema(t)
-	applyMigrations(t, db, "000001_*.up.sql")
-	execSQL(t, db, `
+	database := newTestSchema(t)
+	applyMigrations(t, database, "000001_*.up.sql")
+	execSQL(t, database, `
         INSERT INTO specialty (name) VALUES ('Therapy');
         INSERT INTO doctor (specialty_id, license_number, full_name)
             VALUES (1, 'D1', 'Doctor One');
@@ -19,7 +17,6 @@ func TestFollowupReports(t *testing.T) {
             VALUES ('P1', 'Patient One', '2000-01-01'),
                    ('P2', 'Patient Two', '2000-01-02'),
                    ('P3', 'Patient Three', '2000-01-03');
-        -- Исторические визиты создаются до установки проверки заключений.
         INSERT INTO appointment (patient_id, doctor_id, scheduled_at, status)
             VALUES (1, 1, '2030-01-01 09:00+03', 'completed'),
                    (1, 1, '2030-01-02 09:00+03', 'completed'),
@@ -28,79 +25,63 @@ func TestFollowupReports(t *testing.T) {
             VALUES (2, 'Conclusion One'), (3, 'Conclusion Two');
     `)
 	for _, pattern := range []string{"000002_*.up.sql", "000006_*.up.sql"} {
-		applyMigrations(t, db, pattern)
+		applyMigrations(t, database, pattern)
 	}
-	execSQL(t, db, `
+	execSQL(t, database, `
         INSERT INTO appointment (patient_id, doctor_id, scheduled_at)
             VALUES (1, 1, '2030-01-16 09:00+03'),
                    (2, 1, '2030-01-17 09:00+03'),
                    (3, 1, '2030-01-18 09:00+03');
         UPDATE appointment SET status = 'cancelled' WHERE appointment_id = 4;
     `)
-	readQuery := func(t *testing.T, filename string) string {
-		t.Helper()
-		content, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "reports", filename))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(content)
-	}
 
 	t.Run("patients_without_upcoming_appointments", func(t *testing.T) {
-		rows, err := db.Query(readQuery(t, "patients_without_upcoming_appointments.sql"), "2030-01-15 12:00+03")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
+		rows := queryReport(t, database, "patients_without_upcoming_appointments.sql", "2030-01-15 12:00+03")
 		type patient struct {
 			id           int
 			number, name string
 		}
-		var got []patient
+		var actual []patient
 		for rows.Next() {
-			var p patient
-			if err := rows.Scan(&p.id, &p.number, &p.name); err != nil {
+			var patientResult patient
+			if err := rows.Scan(&patientResult.id, &patientResult.number, &patientResult.name); err != nil {
 				t.Fatal(err)
 			}
-			got = append(got, p)
+			actual = append(actual, patientResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		// Два завершённых визита и будущая отмена дают одного пациента.
-		want := []patient{{1, "P1", "Patient One"}}
-		if !slices.Equal(got, want) {
-			t.Fatalf("patients = %+v, want %+v", got, want)
+
+		expected := []patient{{1, "P1", "Patient One"}}
+		if !slices.Equal(actual, expected) {
+			t.Fatalf("patients = %+v, want %+v", actual, expected)
 		}
 	})
 
 	t.Run("completed_appointments_without_conclusion", func(t *testing.T) {
-		rows, err := db.Query(readQuery(t, "completed_appointments_without_conclusion.sql"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
+		rows := queryReport(t, database, "completed_appointments_without_conclusion.sql")
 		type visit struct {
 			id, patientID, doctorID int
 			start                   string
 		}
-		var got []visit
+		var actual []visit
 		for rows.Next() {
-			var v visit
+			var visitResult visit
 			var start time.Time
-			if err := rows.Scan(&v.id, &v.patientID, &v.doctorID, &start); err != nil {
+			if err := rows.Scan(&visitResult.id, &visitResult.patientID, &visitResult.doctorID, &start); err != nil {
 				t.Fatal(err)
 			}
-			v.start = start.UTC().Format(time.RFC3339)
-			got = append(got, v)
+			visitResult.start = start.UTC().Format(time.RFC3339)
+			actual = append(actual, visitResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		// Визиты с заключением, запланированные и отменённый исключаются.
-		want := []visit{{1, 1, 1, "2030-01-01T06:00:00Z"}}
-		if !slices.Equal(got, want) {
-			t.Fatalf("appointments = %+v, want %+v", got, want)
+
+		expected := []visit{{1, 1, 1, "2030-01-01T06:00:00Z"}}
+		if !slices.Equal(actual, expected) {
+			t.Fatalf("appointments = %+v, want %+v", actual, expected)
 		}
 	})
 }

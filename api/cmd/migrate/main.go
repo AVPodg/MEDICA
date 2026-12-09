@@ -3,44 +3,50 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"os"
 
 	_ "github.com/lib/pq"
 )
 
+const (
+	defaultMigrationDirectory = "/migrations"
+	defaultApplicationRole    = "medica_app"
+)
+
 func main() {
 	directory := os.Getenv("MIGRATIONS_DIR")
 	if directory == "" {
-		directory = "/migrations"
+		directory = defaultMigrationDirectory
 	}
-	if err := runMigrations(context.Background(), directory); err != nil {
+	applicationRole := os.Getenv("DB_APP_USER")
+	if applicationRole == "" {
+		applicationRole = defaultApplicationRole
+	}
+	if err := runMigrations(context.Background(), directory, applicationRole); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func runMigrations(ctx context.Context, directory string) error {
-	db, err := sql.Open("postgres", "")
+func runMigrations(operationContext context.Context, directory, applicationRole string) error {
+	database, err := sql.Open("postgres", "")
 	if err != nil {
-		return err
+		return fmt.Errorf("open migration database: %w", err)
 	}
-	defer db.Close()
+	defer database.Close()
 
-	conn, err := db.Conn(ctx)
+	connection, err := database.Conn(operationContext)
 	if err != nil {
-		return err
+		return fmt.Errorf("open migration session: %w", err)
 	}
-	defer conn.Close()
+	defer connection.Close()
 
-	appRole := os.Getenv("DB_APP_USER")
-	if appRole == "" {
-		appRole = "medica_app"
+	if _, err := connection.ExecContext(operationContext, "SELECT set_config('medica.app_role', $1, false)", applicationRole); err != nil {
+		return fmt.Errorf("set application role for migrations: %w", err)
 	}
-	if _, err := conn.ExecContext(ctx, "SELECT set_config('medica.app_role', $1, false)", appRole); err != nil {
+	if err := applyPendingMigrations(operationContext, connection, directory); err != nil {
 		return err
 	}
-	if err := applyPendingMigrations(ctx, conn, directory); err != nil {
-		return err
-	}
-	return refreshApplicationAccess(ctx, conn, appRole)
+	return refreshApplicationAccess(operationContext, connection, applicationRole)
 }

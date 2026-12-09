@@ -1,6 +1,5 @@
 BEGIN;
 
--- A closed range containing one identifier overlaps only the same identifier.
 ALTER TABLE appointment
     DROP CONSTRAINT appointment_doctor_time_uk,
     DROP CONSTRAINT appointment_patient_time_uk,

@@ -1,6 +1,5 @@
 BEGIN;
 
--- Развитие материализованной сводки из ЛР № 3 (task_3.sql).
 CREATE MATERIALIZED VIEW weekly_doctor_workload AS
 WITH weekly_totals AS (
     SELECT

@@ -28,18 +28,18 @@ func listMigrationFiles(directory string) ([]migrationFile, error) {
 		if entry.IsDir() || !strings.HasSuffix(name, ".up.sql") {
 			continue
 		}
-		version, err := parseVersion(name)
+		version, err := parseMigrationVersion(name)
 		if err != nil {
 			return nil, err
 		}
 		files = append(files, migrationFile{version: version, name: name})
 	}
 
-	slices.SortFunc(files, func(a, b migrationFile) int {
-		return cmp.Compare(a.version, b.version)
+	slices.SortFunc(files, func(first, second migrationFile) int {
+		return cmp.Compare(first.version, second.version)
 	})
-	for i := 1; i < len(files); i++ {
-		previous, current := files[i-1], files[i]
+	for index := 1; index < len(files); index++ {
+		previous, current := files[index-1], files[index]
 		if previous.version == current.version {
 			return nil, fmt.Errorf("duplicate version %d: %s and %s", current.version, previous.name, current.name)
 		}
@@ -47,7 +47,7 @@ func listMigrationFiles(directory string) ([]migrationFile, error) {
 	return files, nil
 }
 
-func parseVersion(filename string) (int64, error) {
+func parseMigrationVersion(filename string) (int64, error) {
 	stem := strings.TrimSuffix(filename, ".up.sql")
 	number, description, _ := strings.Cut(stem, "_")
 	version, err := strconv.ParseUint(number, 10, 63)
@@ -58,8 +58,8 @@ func parseVersion(filename string) (int64, error) {
 }
 
 var (
-	openingBegin  = regexp.MustCompile(`(?i)^BEGIN\s*;\s*`)
-	closingCommit = regexp.MustCompile(`(?i)\bCOMMIT\s*;$`)
+	beginStatement  = regexp.MustCompile(`(?i)^BEGIN\s*;\s*`)
+	commitStatement = regexp.MustCompile(`(?i)\bCOMMIT\s*;$`)
 )
 
 func readMigrationSQL(directory, filename string) (string, error) {
@@ -67,14 +67,15 @@ func readMigrationSQL(directory, filename string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return withoutTransactionWrapper(string(content)), nil
+	return stripOuterTransaction(string(content)), nil
 }
 
-func withoutTransactionWrapper(script string) string {
+func stripOuterTransaction(script string) string {
 	script = strings.TrimSpace(script)
-	if openingBegin.MatchString(script) && closingCommit.MatchString(script) {
-		script = openingBegin.ReplaceAllString(script, "")
-		script = closingCommit.ReplaceAllString(script, "")
+	begin := beginStatement.FindStringIndex(script)
+	commit := commitStatement.FindStringIndex(script)
+	if begin == nil || commit == nil {
+		return script
 	}
-	return script
+	return script[begin[1]:commit[0]]
 }

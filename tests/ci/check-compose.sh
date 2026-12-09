@@ -2,17 +2,18 @@
 set -euo pipefail
 
 expect_health() {
-    local expected_code=$1 expected_body=$2
-    local body="$RUNNER_TEMP/medica-health.json"
-    local status
+    local expected_http_status=$1 expected_health_status=$2
+    local response_path="$RUNNER_TEMP/medica-health.json"
+    local http_status
+    local attempt
     for attempt in {1..30}; do
-        status=$(curl --silent --max-time 5 --output "$body" --write-out '%{http_code}' http://127.0.0.1:8000/health) || status=000
-        if [[ "$status" == "$expected_code" ]] && jq -e --arg state "$expected_body" '. == {status: $state}' "$body" >/dev/null; then
+        http_status=$(curl --silent --max-time 5 --output "$response_path" --write-out '%{http_code}' http://127.0.0.1:8000/health) || http_status=000
+        if [[ "$http_status" == "$expected_http_status" ]] && jq -e --arg state "$expected_health_status" '. == {status: $state}' "$response_path" >/dev/null; then
             return
         fi
         sleep 1
     done
-    echo "Expected HTTP $expected_code ($expected_body), got $status" >&2
+    echo "Expected HTTP $expected_http_status ($expected_health_status), got $http_status" >&2
     return 1
 }
 

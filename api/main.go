@@ -11,37 +11,43 @@ import (
 	_ "github.com/lib/pq"
 )
 
-func health(ping func(context.Context) error) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+const (
+	listenAddress          = ":8000"
+	maxDatabaseConnections = 5
+	databasePingTimeout    = 3 * time.Second
+	requestHeaderTimeout   = 5 * time.Second
+)
+
+func health(checkDatabase func(context.Context) error) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		pingContext, cancel := context.WithTimeout(request.Context(), databasePingTimeout)
 		defer cancel()
 
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		if err := ping(ctx); err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			io.WriteString(w, `{"status":"unavailable"}`)
+		response.Header().Set("Content-Type", "application/json")
+		response.Header().Set("Cache-Control", "no-store")
+		if err := checkDatabase(pingContext); err != nil {
+			response.WriteHeader(http.StatusServiceUnavailable)
+			io.WriteString(response, `{"status":"unavailable"}`)
 			return
 		}
-		io.WriteString(w, `{"status":"ready"}`)
+		io.WriteString(response, `{"status":"ready"}`)
 	}
 }
 
 func main() {
-	// lib/pq reads the PG* connection settings supplied by Compose.
-	db, err := sql.Open("postgres", "")
+	database, err := sql.Open("postgres", "")
 	if err != nil {
 		log.Fatal("invalid PostgreSQL connection configuration")
 	}
-	defer db.Close()
-	db.SetMaxOpenConns(5)
+	defer database.Close()
+	database.SetMaxOpenConns(maxDatabaseConnections)
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health(db.PingContext))
+	routes := http.NewServeMux()
+	routes.HandleFunc("GET /health", health(database.PingContext))
 	server := &http.Server{
-		Addr:              ":8000",
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
+		Addr:              listenAddress,
+		Handler:           routes,
+		ReadHeaderTimeout: requestHeaderTimeout,
 	}
 	log.Fatal(server.ListenAndServe())
 }

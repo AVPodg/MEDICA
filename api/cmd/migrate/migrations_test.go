@@ -16,43 +16,43 @@ const (
 )
 
 func TestFailedMigrationCanBeFixedAndRetried(t *testing.T) {
-	ctx, conn := openTemporaryMigrationSession(t)
+	operationContext, connection := openTemporaryMigrationSession(t)
 	directory := t.TempDir()
 	insert := readFixture(t, insertProbe)
 	writeMigration(t, directory, createProbe, readFixture(t, createProbe))
 	writeMigration(t, directory, insertProbe, insert+"\nSELECT 1 / 0;")
 
-	err := applyPendingMigrations(ctx, conn, directory)
+	err := applyPendingMigrations(operationContext, connection, directory)
 	requireMigrationError(t, err, insertProbe)
-	requireMigrationState(t, ctx, conn, "1", 0)
+	requireMigrationState(t, operationContext, connection, "1", 0)
 
 	writeMigration(t, directory, insertProbe, insert)
-	if err := applyPendingMigrations(ctx, conn, directory); err != nil {
+	if err := applyPendingMigrations(operationContext, connection, directory); err != nil {
 		t.Fatal(err)
 	}
-	requireMigrationState(t, ctx, conn, "1,2", 1)
+	requireMigrationState(t, operationContext, connection, "1,2", 1)
 }
 
 func TestRepeatedRunSkipsAppliedVersions(t *testing.T) {
-	ctx, conn := openTemporaryMigrationSession(t)
-	if err := applyPendingMigrations(ctx, conn, "testdata"); err != nil {
+	operationContext, connection := openTemporaryMigrationSession(t)
+	if err := applyPendingMigrations(operationContext, connection, "testdata"); err != nil {
 		t.Fatal(err)
 	}
-	if err := applyPendingMigrations(ctx, conn, "testdata"); err != nil {
+	if err := applyPendingMigrations(operationContext, connection, "testdata"); err != nil {
 		t.Fatal(err)
 	}
-	requireMigrationState(t, ctx, conn, "1,2", 1)
+	requireMigrationState(t, operationContext, connection, "1,2", 1)
 }
 
 func TestMigrationCannotCommitPartialChanges(t *testing.T) {
-	ctx, conn := openTemporaryMigrationSession(t)
+	operationContext, connection := openTemporaryMigrationSession(t)
 	directory := t.TempDir()
 	writeMigration(t, directory, createProbe, readFixture(t, createProbe))
 	writeMigration(t, directory, insertProbe, readFixture(t, insertProbe)+"\nCOMMIT;")
 
-	err := applyPendingMigrations(ctx, conn, directory)
+	err := applyPendingMigrations(operationContext, connection, directory)
 	requireMigrationError(t, err, insertProbe)
-	requireMigrationState(t, ctx, conn, "1", 0)
+	requireMigrationState(t, operationContext, connection, "1", 0)
 }
 
 func openTemporaryMigrationSession(t *testing.T) (context.Context, *sql.Conn) {
@@ -60,23 +60,23 @@ func openTemporaryMigrationSession(t *testing.T) (context.Context, *sql.Conn) {
 	if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
 		t.Skip("set MEDICA_TEST_POSTGRES=1 and PG* connection settings")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	operationContext, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 
-	db, err := sql.Open("postgres", "")
+	database, err := sql.Open("postgres", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
-	conn, err := db.Conn(ctx)
+	t.Cleanup(func() { database.Close() })
+	connection, err := database.Conn(operationContext)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.Close() })
-	if _, err := conn.ExecContext(ctx, "SET search_path = pg_temp"); err != nil {
+	t.Cleanup(func() { connection.Close() })
+	if _, err := connection.ExecContext(operationContext, "SET search_path = pg_temp"); err != nil {
 		t.Fatal(err)
 	}
-	return ctx, conn
+	return operationContext, connection
 }
 
 func readFixture(t *testing.T, filename string) string {
@@ -95,11 +95,11 @@ func requireMigrationError(t *testing.T, err error, filename string) {
 	}
 }
 
-func requireMigrationState(t *testing.T, ctx context.Context, conn *sql.Conn, wantVersions string, wantRows int) {
+func requireMigrationState(t *testing.T, operationContext context.Context, connection *sql.Conn, wantVersions string, wantRows int) {
 	t.Helper()
 	const versionsQuery = "SELECT string_agg(version::text, ',' ORDER BY version) FROM schema_migrations"
 	var versions string
-	if err := conn.QueryRowContext(ctx, versionsQuery).Scan(&versions); err != nil {
+	if err := connection.QueryRowContext(operationContext, versionsQuery).Scan(&versions); err != nil {
 		t.Fatal(err)
 	}
 	if versions != wantVersions {
@@ -107,7 +107,7 @@ func requireMigrationState(t *testing.T, ctx context.Context, conn *sql.Conn, wa
 	}
 
 	var rows int
-	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM migration_probe").Scan(&rows); err != nil {
+	if err := connection.QueryRowContext(operationContext, "SELECT count(*) FROM migration_probe").Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
 	if rows != wantRows {
