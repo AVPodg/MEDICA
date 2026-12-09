@@ -12,8 +12,10 @@ import (
 	"time"
 )
 
+type jsonResponse map[string]any
+
 func TestDirectoryContract(t *testing.T) {
-	t.Run("memory", func(t *testing.T) { checkContract(t, NewMemoryStore()) })
+	t.Run("memory", func(t *testing.T) { checkDirectoryContract(t, NewMemoryStore()) })
 	t.Run("postgres", func(t *testing.T) {
 		if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
 			t.Skip("set MEDICA_TEST_POSTGRES=1 and PG*")
@@ -40,11 +42,11 @@ func TestDirectoryContract(t *testing.T) {
 		if _, err := database.Exec(string(migration)); err != nil {
 			t.Fatal(err)
 		}
-		checkContract(t, NewPostgresStore(database))
+		checkDirectoryContract(t, NewPostgresStore(database))
 	})
 }
 
-func send(t *testing.T, handler http.Handler, method, path, body string, status int) Record {
+func requestJSON(t *testing.T, handler http.Handler, method, path, body string, status int) jsonResponse {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -59,14 +61,14 @@ func send(t *testing.T, handler http.Handler, method, path, body string, status 
 		}
 		return nil
 	}
-	var result Record
+	var result jsonResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
 	return result
 }
 
-func checkContract(t *testing.T, store Store) {
+func checkDirectoryContract(t *testing.T, store Store) {
 	t.Helper()
 	mux := http.NewServeMux()
 	Register(mux, store)
@@ -77,51 +79,59 @@ func checkContract(t *testing.T, store Store) {
 		{"diagnoses", `{"code":"D1","name":"Diagnosis"}`, `{"name":"Updated"}`},
 	} {
 		path := "/" + fixture.path
-		created := send(t, mux, "POST", path, fixture.create, 201)
+		created := requestJSON(t, mux, "POST", path, fixture.create, 201)
 		item := fmt.Sprintf("%s/%.0f", path, created["id"])
-		send(t, mux, "GET", item, "", 200)
-		updated := send(t, mux, "PATCH", item, fixture.patch, 200)
+		requestJSON(t, mux, "GET", item, "", 200)
+		updated := requestJSON(t, mux, "PATCH", item, fixture.patch, 200)
 		if updated["id"] != created["id"] {
 			t.Fatal("PATCH changed ID")
 		}
-		var changes Record
+		var changes jsonResponse
 		if err := json.Unmarshal([]byte(fixture.patch), &changes); err != nil {
 			t.Fatal(err)
 		}
-		stored := send(t, mux, "GET", item, "", 200)
+		stored := requestJSON(t, mux, "GET", item, "", 200)
 		for field, value := range changes {
 			if updated[field] != value || stored[field] != value {
 				t.Fatalf("PATCH did not preserve %s", field)
 			}
 		}
 	}
-	conflict := send(t, mux, "POST", "/patients", `{"recordNumber":"P1","fullName":"Duplicate","birthDate":"2000-01-01"}`, 409)
+	conflict := requestJSON(t, mux, "POST", "/patients", `{"recordNumber":"P1","fullName":"Duplicate","birthDate":"2000-01-01"}`, 409)
 	if conflict["code"] != "duplicate_record" {
 		t.Fatal(conflict)
 	}
-	linked := send(t, mux, "DELETE", "/specialties/1", "", 409)
+	linked := requestJSON(t, mux, "DELETE", "/specialties/1", "", 409)
 	if linked["code"] != "linked_record" {
 		t.Fatal(linked)
 	}
-	send(t, mux, "PATCH", "/doctors/1", `{"active":true}`, 200)
-	doctors := send(t, mux, "GET", "/doctors?specialtyId=1&active=true", "", 200)
+	requestJSON(t, mux, "PATCH", "/doctors/1", `{"active":true}`, 200)
+	doctors := requestJSON(t, mux, "GET", "/doctors?specialtyId=1&active=true", "", 200)
 	if doctors["total"] != float64(1) {
 		t.Fatal(doctors)
 	}
-	send(t, mux, "GET", "/doctors?specialtyId=999", "", 404)
-	patient := send(t, mux, "GET", "/patients?recordNumber=P1", "", 200)
+	requestJSON(t, mux, "GET", "/doctors?specialtyId=999", "", 404)
+	patient := requestJSON(t, mux, "GET", "/patients?recordNumber=P1", "", 200)
 	if patient["total"] != float64(1) {
 		t.Fatal(patient)
 	}
-	send(t, mux, "POST", "/patients", `{"recordNumber":"P2","fullName":"Patient","birthDate":"2000-01-01"}`, 201)
-	first := send(t, mux, "GET", "/patients?sort=fullName&limit=1&offset=0", "", 200)
-	second := send(t, mux, "GET", "/patients?sort=fullName&limit=1&offset=1", "", 200)
+	emptyCard := requestJSON(t, mux, "GET", "/patients?recordNumber=", "", 200)
+	if emptyCard["total"] != float64(0) {
+		t.Fatal(emptyCard)
+	}
+	literalSearch := requestJSON(t, mux, "GET", "/patients?search=%25", "", 200)
+	if literalSearch["total"] != float64(0) {
+		t.Fatal(literalSearch)
+	}
+	requestJSON(t, mux, "POST", "/patients", `{"recordNumber":"P2","fullName":"Patient","birthDate":"2000-01-01"}`, 201)
+	first := requestJSON(t, mux, "GET", "/patients?sort=fullName&limit=1&offset=0", "", 200)
+	second := requestJSON(t, mux, "GET", "/patients?sort=fullName&limit=1&offset=1", "", 200)
 	firstID := first["items"].([]any)[0].(map[string]any)["id"]
 	secondID := second["items"].([]any)[0].(map[string]any)["id"]
 	if firstID == secondID || first["total"] != float64(2) {
 		t.Fatal(first, second)
 	}
-	empty := send(t, mux, "GET", "/patients?offset=100", "", 200)
+	empty := requestJSON(t, mux, "GET", "/patients?offset=100", "", 200)
 	if len(empty["items"].([]any)) != 0 || empty["total"] != float64(2) {
 		t.Fatal(empty)
 	}
@@ -132,10 +142,10 @@ func checkContract(t *testing.T, store Store) {
 		{"GET", "/patients?sort=unknown", ""}, {"GET", "/patients?limit=101", ""},
 		{"GET", "/patients?offset=-1", ""}, {"GET", "/patients?extra=1", ""},
 	} {
-		send(t, mux, invalid.method, invalid.path, invalid.body, 422)
+		requestJSON(t, mux, invalid.method, invalid.path, invalid.body, 422)
 	}
 	for _, path := range []string{"patients/1", fmt.Sprintf("patients/%.0f", secondID), "doctors/1", "specialties/1", "diagnoses/1"} {
-		send(t, mux, "DELETE", "/"+path, "", 204)
-		send(t, mux, "GET", "/"+path, "", 404)
+		requestJSON(t, mux, "DELETE", "/"+path, "", 204)
+		requestJSON(t, mux, "GET", "/"+path, "", 404)
 	}
 }
