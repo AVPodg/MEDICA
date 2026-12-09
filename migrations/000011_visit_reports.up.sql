@@ -1,6 +1,5 @@
 BEGIN;
 
--- Расписание на основе total_appointment из ЛР № 3, задача 2.1.
 CREATE VIEW doctor_schedule AS
 SELECT
     app.appointment_id,

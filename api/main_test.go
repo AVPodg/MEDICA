@@ -10,7 +10,7 @@ import (
 )
 
 func TestHealth(t *testing.T) {
-	for _, tc := range []struct {
+	for _, testCase := range []struct {
 		name string
 		err  error
 		code int
@@ -19,19 +19,19 @@ func TestHealth(t *testing.T) {
 		{"ready", nil, http.StatusOK, `{"status":"ready"}`},
 		{"unavailable", errors.New("private connection details"), http.StatusServiceUnavailable, `{"status":"unavailable"}`},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(testCase.name, func(t *testing.T) {
 			called := false
-			handler := health(func(ctx context.Context) error {
+			handler := health(func(operationContext context.Context) error {
 				called = true
-				deadline, ok := ctx.Deadline()
+				deadline, ok := operationContext.Deadline()
 				if !ok || time.Until(deadline) > 3*time.Second {
 					t.Fatal("database ping requires a bounded deadline")
 				}
-				return tc.err
+				return testCase.err
 			})
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))
-			if !called || response.Code != tc.code || response.Body.String() != tc.body {
+			if !called || response.Code != testCase.code || response.Body.String() != testCase.body {
 				t.Fatalf("ping called = %v, response = %d %q", called, response.Code, response.Body.String())
 			}
 			if response.Header().Get("Content-Type") != "application/json" {

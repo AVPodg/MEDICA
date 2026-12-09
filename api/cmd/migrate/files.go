@@ -38,8 +38,8 @@ func listMigrationFiles(directory string) ([]migrationFile, error) {
 	slices.SortFunc(files, func(a, b migrationFile) int {
 		return cmp.Compare(a.version, b.version)
 	})
-	for i := 1; i < len(files); i++ {
-		previous, current := files[i-1], files[i]
+	for index := 1; index < len(files); index++ {
+		previous, current := files[index-1], files[index]
 		if previous.version == current.version {
 			return nil, fmt.Errorf("duplicate version %d: %s and %s", current.version, previous.name, current.name)
 		}

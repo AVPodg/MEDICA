@@ -19,28 +19,28 @@ func main() {
 	}
 }
 
-func runMigrations(ctx context.Context, directory string) error {
-	db, err := sql.Open("postgres", "")
+func runMigrations(operationContext context.Context, directory string) error {
+	database, err := sql.Open("postgres", "")
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer database.Close()
 
-	conn, err := db.Conn(ctx)
+	connection, err := database.Conn(operationContext)
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer connection.Close()
 
 	appRole := os.Getenv("DB_APP_USER")
 	if appRole == "" {
 		appRole = "medica_app"
 	}
-	if _, err := conn.ExecContext(ctx, "SELECT set_config('medica.app_role', $1, false)", appRole); err != nil {
+	if _, err := connection.ExecContext(operationContext, "SELECT set_config('medica.app_role', $1, false)", appRole); err != nil {
 		return err
 	}
-	if err := applyPendingMigrations(ctx, conn, directory); err != nil {
+	if err := applyPendingMigrations(operationContext, connection, directory); err != nil {
 		return err
 	}
-	return refreshApplicationAccess(ctx, conn, appRole)
+	return refreshApplicationAccess(operationContext, connection, appRole)
 }

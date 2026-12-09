@@ -1,6 +1,5 @@
 BEGIN;
 
--- Invoker rights: only the migration owner may change these grants.
 CREATE FUNCTION public.configure_app_access(app_role name)
 RETURNS void
 LANGUAGE plpgsql
@@ -28,7 +27,6 @@ BEGIN
     EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, %I', app_role);
     EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, %I', app_role);
     EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, %I', app_role);
-    -- Table-level REVOKE does not remove previously granted column privileges.
     FOR relation IN
         SELECT c.relname, string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum) AS columns
         FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
@@ -54,8 +52,6 @@ BEGIN
     EXECUTE format('GRANT USAGE ON SEQUENCE public.specialty_specialty_id_seq,
         public.patient_patient_id_seq, public.doctor_doctor_id_seq, public.diagnosis_diagnosis_id_seq TO %I', app_role);
 
-    -- Apply globally for this owner: per-schema REVOKE cannot remove PUBLIC's
-    -- global default EXECUTE. Future helpers stay private until explicitly allowed.
     ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
     FOR operation_signature IN SELECT unnest(ARRAY[
         'public.book(bigint,bigint,timestamptz,integer,text)',
@@ -72,8 +68,6 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Inherited privileges cannot be removed by revoking direct grants.
-    -- Reject such a role instead of silently leaving a clinical bypass.
     FOR relation IN SELECT unnest(ARRAY[
         'appointment', 'appointment_diagnosis', 'prescription', 'medical_conclusion',
         'audit_log', 'schema_migrations'

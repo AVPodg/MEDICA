@@ -1,4 +1,3 @@
--- $1: ID врача (bigint), $2: начало периода, $3: конец (timestamptz).
 SELECT appointment_id, doctor_id, doctor_name, patient_id, patient_name,
        scheduled_at, duration_minutes, status
 FROM doctor_schedule

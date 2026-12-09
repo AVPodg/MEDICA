@@ -37,7 +37,6 @@ END;
 $$;
 
 DROP FUNCTION public.configure_app_access(name);
--- Restore the pre-05.2 function defaults. Application table access stays revoked.
 ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO PUBLIC;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO PUBLIC;
 

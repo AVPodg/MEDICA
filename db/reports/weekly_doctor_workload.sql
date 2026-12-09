@@ -1,4 +1,3 @@
--- $1 — ID специальности, $2/$3 — начало/конец диапазона начал недель (date).
 SELECT week_start, doctor_id, doctor_name, specialty_id, specialty_name,
        total_appointments, completed_appointments, cancelled_appointments,
        cancellation_rate, booked_minutes, workload_rank
