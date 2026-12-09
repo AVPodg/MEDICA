@@ -1,0 +1,60 @@
+@baseUrl = http://127.0.0.1:4010
+
+### Найти пациента по номеру карты
+GET {{baseUrl}}/patients?recordNumber=MR-0001&sort=id&limit=20&offset=0
+
+### Выбрать активного врача по специальности
+GET {{baseUrl}}/doctors?specialtyId=1&active=true&sort=fullName&limit=20&offset=0
+
+### Зарегистрировать пациента с первой записью
+POST {{baseUrl}}/appointments/register-and-book
+Content-Type: application/json
+
+{
+  "patient": {
+    "recordNumber": "MR-0001",
+    "fullName": "Анна Иванова",
+    "birthDate": "1995-04-12",
+    "phone": "+7 900 000-00-01"
+  },
+  "doctorId": 1,
+  "scheduledAt": "2030-01-15T10:00:00+03:00",
+  "duration": 30,
+  "complaint": "Кашель"
+}
+
+### Перенести приём
+POST {{baseUrl}}/appointments/1/reschedule
+Content-Type: application/json
+
+{
+  "scheduledAt": "2030-01-15T11:00:00+03:00",
+  "duration": 30
+}
+
+### Отменить приём
+POST {{baseUrl}}/appointments/1/cancel
+
+### Воспроизвести конфликт врача; заголовок Prefer используется только заглушкой
+POST {{baseUrl}}/appointments
+Content-Type: application/json
+Prefer: code=409, example=doctor_busy
+
+{
+  "patientId": 1,
+  "doctorId": 1,
+  "scheduledAt": "2030-01-15T10:00:00+03:00",
+  "duration": 30
+}
+
+### Воспроизвести конфликт пациента
+POST {{baseUrl}}/appointments
+Content-Type: application/json
+Prefer: code=409, example=patient_busy
+
+{
+  "patientId": 1,
+  "doctorId": 1,
+  "scheduledAt": "2030-01-15T10:00:00+03:00",
+  "duration": 30
+}

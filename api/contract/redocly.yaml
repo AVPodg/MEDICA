@@ -1,0 +1,9 @@
+extends:
+  - recommended
+rules:
+  info-license: off
+  security-defined: off
+  operation-4xx-response: off
+  no-invalid-media-type-examples: error
+  no-invalid-parameter-examples: error
+  no-invalid-schema-examples: error

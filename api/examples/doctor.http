@@ -1,0 +1,47 @@
+@baseUrl = http://127.0.0.1:4010
+
+### Открыть исторический приём без заключения
+GET {{baseUrl}}/appointments/1
+Prefer: code=200, example=legacy
+
+### Прочитать историю пациента
+GET {{baseUrl}}/reports/patient-history?patientId=1&limit=20&offset=0
+
+### Закрыть приём одним запросом
+POST {{baseUrl}}/appointments/1/close
+Content-Type: application/json
+
+{
+  "conclusion": "Рекомендовано наблюдение",
+  "diagnoses": [
+    { "diagnosisId": 1, "primary": true, "note": "" }
+  ],
+  "prescriptions": [
+    {
+      "medication": "Тестовый препарат",
+      "dose": 1,
+      "unit": "таблетка",
+      "timesPerDay": 2,
+      "days": 5,
+      "instructions": "После еды"
+    }
+  ]
+}
+
+### Воспроизвести повторную отмену конечного статуса
+POST {{baseUrl}}/appointments/1/cancel
+Prefer: code=409, example=invalid_status
+
+### Воспроизвести неизвестный ID
+GET {{baseUrl}}/appointments/999
+Prefer: code=404, example=not_found
+
+### Получить контрактный пример ошибки валидации
+POST {{baseUrl}}/appointments/1/reschedule
+Content-Type: application/json
+Prefer: code=422, example=validation_error
+
+{
+  "scheduledAt": "2030-01-15T10:00:00+03:00",
+  "duration": 30
+}

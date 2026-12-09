@@ -1,0 +1,26 @@
+@baseUrl = http://127.0.0.1:4010
+
+### Расписание врача: начало включено, конец исключён
+GET {{baseUrl}}/reports/doctor-schedule?doctorId=1&from=2030-01-01T00:00:00%2B03:00&to=2030-04-01T00:00:00%2B03:00&limit=20&offset=0
+
+### Пациенты без будущей записи на контрольный момент
+GET {{baseUrl}}/reports/without-booking?asOf=2030-01-01T00:00:00%2B03:00
+
+### Завершённые визиты без заключения
+GET {{baseUrl}}/reports/without-conclusion
+
+### Частые основные диагнозы по специальности
+GET {{baseUrl}}/reports/frequent-diagnoses?specialtyId=1&from=2030-01-01T00:00:00Z&to=2030-04-01T00:00:00Z&minimum=2
+
+### Назначения за период по точному названию препарата
+GET {{baseUrl}}/reports/prescriptions?specialtyId=1&from=2030-01-01T00:00:00Z&to=2030-04-01T00:00:00Z&medication=Тестовый%20препарат
+
+### Неделя: три записи, два завершения, одна отмена, 60 минут, доля отмен 1/3
+GET {{baseUrl}}/reports/weekly-workload?specialtyId=1&from=2030-01-07&to=2030-01-14
+
+### Месяцы: 2, 0, 3 визита; изменения null, -2, +3
+GET {{baseUrl}}/reports/monthly-diagnoses?specialtyId=1&from=2030-01-01T00:00:00%2B03:00&to=2030-04-01T00:00:00%2B03:00
+
+### Пустая выборка сохраняет имена колонок
+GET {{baseUrl}}/reports/monthly-diagnoses?specialtyId=1&from=2030-01-01T00:00:00Z&to=2030-04-01T00:00:00Z
+Prefer: code=200, example=empty
