@@ -12,6 +12,11 @@ export function shiftDay(day: string, step: number) {
   return dateKey(date)
 }
 
+export function weekStart(day: string) {
+  const weekday = new Date(day + 'T12:00:00+03:00').getUTCDay()
+  return shiftDay(day, -((weekday + 6) % 7))
+}
+
 export const atClinicTime = (day: string, time: string) => day + 'T' + time + ':00+03:00'
 
 export const clockTime = (date: string) =>

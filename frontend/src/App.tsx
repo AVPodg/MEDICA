@@ -31,7 +31,7 @@ function readPage(): Page {
 }
 
 function readRole(): Role {
-  const role = isDemo ? localStorage.getItem('medica.demo.role') : import.meta.env.VITE_WORKSPACE_ROLE
+  const role = localStorage.getItem('medica.workspace.role') ?? import.meta.env.VITE_WORKSPACE_ROLE
   return role === 'doctor' || role === 'analyst' ? role : 'registrar'
 }
 
@@ -90,7 +90,7 @@ export default function App() {
   useEffect(() => { document.title = activeSection.name + ' · MEDICA' }, [activeSection.name])
 
   function changeRole(next: Role) {
-    localStorage.setItem('medica.demo.role', next)
+    localStorage.setItem('medica.workspace.role', next)
     setRole(next)
     setModal(undefined)
     goTo(next === 'analyst' ? 'reports' : next === 'doctor' ? 'clinical' : 'overview')
@@ -144,11 +144,9 @@ export default function App() {
             <Search size={17} /><span>Поиск пациента</span><kbd>Ctrl K</kbd>
           </button>}
           <span className="mode-pill"><i />{isDemo ? 'Демо-режим' : 'Подключение к API'}</span>
-          {isDemo
-            ? <label className="role-select"><Avatar name={roles[role]} /><select aria-label="Роль" value={role} onChange={event => changeRole(event.target.value as Role)}>
-                {Object.entries(roles).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select><ChevronDown size={15} /></label>
-            : <span className="role-select"><Avatar name={roles[role]} />{roles[role]}</span>}
+          <label className="role-select" title="Переключение рабочих экранов"><Avatar name={roles[role]} /><select aria-label="Роль" value={role} onChange={event => changeRole(event.target.value as Role)}>
+            {Object.entries(roles).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select><ChevronDown size={15} /></label>
         </div>
       </header>
       <main className="main-content" id="main-content" tabIndex={-1}>
@@ -181,20 +179,20 @@ export default function App() {
     {visit && modal?.type === 'reschedule' && <RescheduleDialog visit={visit} onClose={() => openAppointment(visit.id)} onSave={async time => {
       await gateway.reschedule(visit.id, time)
       setDay(dateKey(time.scheduledAt))
-      openAppointment(visit.id)
       await onChanged('Приём перенесён')
+      openAppointment(visit.id)
     }} />}
     {visit && modal?.type === 'cancel' && <Dialog title="Отменить приём?" description={fullTime(visit.scheduledAt)} onClose={() => openAppointment(visit.id)}>
       <ActionForm danger action="Подтвердить отмену" onCancel={() => openAppointment(visit.id)} onSubmit={async () => {
         await gateway.cancel(visit.id)
-        openAppointment(visit.id)
         await onChanged('Приём отменён')
+        openAppointment(visit.id)
       }}><p className="confirmation">Запись останется в истории, а время освободится для другого пациента.</p></ActionForm>
     </Dialog>}
     {visit && modal?.type === 'complete' && <ClinicalDialog visit={visit} data={data} onClose={() => openAppointment(visit.id)} onSave={async result => {
       await gateway.close(visit.id, result)
-      openAppointment(visit.id)
       await onChanged('Результаты приёма сохранены')
+      openAppointment(visit.id)
     }} />}
     {toast && <div className="toast" role="status"><CheckCircle2 size={20} />{toast}</div>}
   </div>

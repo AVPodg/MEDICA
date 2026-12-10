@@ -1,15 +1,18 @@
 import { demoGateway } from './demo'
 import type { ClinicData, ClinicGateway, Directory, NewRecord, ReportFilters, ReportId, ReportResult } from './model'
-import { ClinicError } from './model'
+import { ClinicError, reportPageSize } from './model'
+import { atClinicTime, shiftDay, weekStart } from './dates'
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
-export const isDemo = import.meta.env.VITE_DATA_MODE !== 'api'
+export const isDemo = import.meta.env.VITE_DATA_MODE === 'demo'
 
 const serverErrors: Record<string, string> = {
   doctor_busy: 'Врач уже занят в это время. Выберите другой интервал.',
   patient_busy: 'У пациента уже есть приём в это время.',
   invalid_status: 'Статус приёма изменился. Обновите данные.',
   linked_record: 'У записи есть связанные данные. Удаление недоступно.',
+  inactive_doctor: 'Врач больше не ведёт приём. Выберите другого врача.',
+  duplicate_record: 'Запись с таким номером или кодом уже существует.',
 }
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -84,13 +87,24 @@ const httpGateway: ClinicGateway = {
   async close(id, result) {
     await request('/appointments/' + id + '/close', 'POST', result)
   },
-  async report(id: ReportId, filters: ReportFilters) {
+  async report(id: ReportId, filters: ReportFilters, offset = 0) {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(filters)) {
       if (value !== undefined && value !== '') query.set(key, String(value))
     }
+    if (filters.from && filters.to) {
+      if (id === 'weekly-workload') {
+        query.set('from', weekStart(filters.from))
+        query.set('to', shiftDay(weekStart(filters.to), 7))
+      } else {
+        query.set('from', atClinicTime(filters.from, '00:00'))
+        query.set('to', atClinicTime(shiftDay(filters.to, 1), '00:00'))
+      }
+    }
+    query.set('limit', String(reportPageSize))
+    query.set('offset', String(offset))
     const result = await request<ReportResult>('/reports/' + id + '?' + query)
-    if (!Array.isArray(result.columns) || !Array.isArray(result.rows)) {
+    if (!Array.isArray(result.columns) || !Array.isArray(result.rows) || !Number.isSafeInteger(result.total)) {
       throw new ClinicError('invalid_response', 'Сервер вернул отчёт в неподдерживаемом формате.')
     }
     return result

@@ -2,6 +2,20 @@ volumes:
   pgdata:
 
 services:
+  frontend:
+    profiles: ["web"]
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
   db:
     image: postgres:17
     command: ["postgres", "-c", "timezone=Europe/Moscow"]

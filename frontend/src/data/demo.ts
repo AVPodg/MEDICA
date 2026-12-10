@@ -1,5 +1,5 @@
 import type { Booking, BookingTime, ClinicData, ClinicGateway, ClinicalResult, Directory, NewRecord } from './model'
-import { byId, ClinicError } from './model'
+import { byId, ClinicError, reportPageSize } from './model'
 import { createDemoClinic } from './seed'
 import { calculateReport } from './reports'
 
@@ -142,7 +142,8 @@ export const demoGateway: ClinicGateway = {
       visit.status = 'completed'
     })
   },
-  async report(id, filters) {
-    return calculateReport(readDemoClinic(), id, filters)
+  async report(id, filters, offset = 0) {
+    const result = calculateReport(readDemoClinic(), id, filters)
+    return { ...result, rows: result.rows.slice(offset, offset + reportPageSize) }
   },
 }

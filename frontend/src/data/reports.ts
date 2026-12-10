@@ -1,6 +1,6 @@
 import type { Appointment, ClinicData, ReportFilters, ReportId, ReportResult } from './model'
 import { byId, ClinicError, statuses } from './model'
-import { atClinicTime, dateKey, fullTime, shiftDay } from './dates'
+import { dateKey, fullTime, weekStart } from './dates'
 
 export const reportCatalog: Record<ReportId, { title: string; description: string; filters: (keyof ReportFilters)[]; columns: string[] }> = {
   'weekly-workload': { title: 'Нагрузка врачей', description: 'Приёмы, минуты и доля отмен по неделям', filters: ['from', 'to', 'specialtyId'], columns: ['Неделя с', 'Врач', 'Специальность', 'Всего', 'Завершено', 'Отменено', 'Доля отмен', 'Минут', 'Ранг'] },
@@ -15,11 +15,6 @@ export const reportCatalog: Record<ReportId, { title: string; description: strin
 
 const orderByTime = (left: Appointment, right: Appointment) =>
   Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt) || left.id - right.id
-
-function weekStart(day: string) {
-  const weekday = new Date(atClinicTime(day, '12:00')).getUTCDay()
-  return shiftDay(day, -((weekday + 6) % 7))
-}
 
 function nextMonth(month: string) {
   const date = new Date(month + '-01T00:00:00Z')
@@ -136,5 +131,5 @@ export function calculateReport(data: ClinicData, report: ReportId, filters: Rep
       break
     }
   }
-  return { columns, rows }
+  return { columns, rows, total: rows.length }
 }

@@ -55,10 +55,14 @@ export interface Prescription {
   instructions: string
 }
 
-export interface ClinicalResult {
-  conclusion: string
+export interface AppointmentResult {
+  conclusion: string | null
   diagnoses: VisitDiagnosis[]
   prescriptions: Prescription[]
+}
+
+export interface ClinicalResult extends AppointmentResult {
+  conclusion: string
 }
 
 export interface BookingTime {
@@ -72,7 +76,7 @@ export interface Appointment extends BookingTime {
   doctorId: number
   status: Status
   complaint: string
-  result?: ClinicalResult
+  result?: AppointmentResult | null
 }
 
 export interface ClinicData {
@@ -108,7 +112,10 @@ export interface ReportFilters {
 export interface ReportResult {
   columns: string[]
   rows: (string | number | null)[][]
+  total: number
 }
+
+export const reportPageSize = 20
 
 export interface ClinicGateway {
   load(): Promise<ClinicData>
@@ -118,7 +125,7 @@ export interface ClinicGateway {
   reschedule(id: number, time: BookingTime): Promise<void>
   cancel(id: number): Promise<void>
   close(id: number, result: ClinicalResult): Promise<void>
-  report(id: ReportId, filters: ReportFilters): Promise<ReportResult>
+  report(id: ReportId, filters: ReportFilters, offset?: number): Promise<ReportResult>
 }
 
 export const emptyClinic: ClinicData = {
