@@ -1,0 +1,3179 @@
+openapi: 3.0.3
+info:
+  title: MEDICA REST API
+  version: 1.0.0
+  description: 'Контракт этапа 07.1. Кроме GET /health, маршруты предназначены для реализации в 07.2–07.5. Имена
+    JSON — camelCase. Все запросы и ответы с телом используют application/json. Неизвестные поля и параметры, неверный
+    JSON и нарушения схемы дают 422. Все операции записи атомарны. Идентификаторы связей проверяются: неизвестный
+    ID даёт 404. Ошибки 409 различаются по code. Роли registrar, doctor, analyst в x-roles описывают пользовательские
+    сценарии, а не механизм авторизации: вход и аутентификация этим этапом не вводятся. Роль БД задаёт сервер, клиент
+    её не выбирает. Заглушка статична, не сохраняет изменения и выбирает пример через Prefer: code=409, example=doctor_busy.
+    Непустые строковые поля не могут состоять только из пробелов.'
+servers:
+- url: http://127.0.0.1:8000
+  description: Go API; маршруты этапов 07.2–07.5 ещё не подключены.
+- url: http://127.0.0.1:4010
+  description: Локальная заглушка Prism из api/contract.
+tags:
+- name: Готовность
+  description: Проверка соединения приложения с БД.
+- name: Справочники
+  description: Пациенты, врачи, специальности и диагнозы.
+- name: Приёмы
+  description: Чтение и атомарные бизнес-операции.
+- name: Отчёты
+  description: Восемь параметризованных отчётов этапа 06.
+paths:
+  /health:
+    get:
+      tags:
+      - Готовность
+      operationId: getHealth
+      summary: Проверить готовность API и БД
+      description: Единственный маршрут, уже реализованный в API до этапа 07. Проверяет БД под прикладной ролью.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              examples:
+                success:
+                  value:
+                    status: ready
+        '503':
+          description: База данных недоступна.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              examples:
+                success:
+                  value:
+                    status: unavailable
+  /patients:
+    get:
+      tags:
+      - Справочники
+      operationId: listPatients
+      summary: 'Получить список: patients'
+      description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
+        за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientPage'
+              examples:
+                success:
+                  value:
+                    items:
+                    - id: 1
+                      recordNumber: MR-0001
+                      fullName: Анна Иванова
+                      birthDate: '1995-04-12'
+                      phone: +7 900 000-00-01
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    items: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: sort
+        in: query
+        required: false
+        description: Один ключ; префикс - задаёт убывание. При равенстве ключа используется id по возрастанию. Неизвестный
+          ключ даёт 422.
+        schema:
+          type: string
+          enum:
+          - id
+          - -id
+          - fullName
+          - -fullName
+          - recordNumber
+          - -recordNumber
+          default: id
+      - name: recordNumber
+        in: query
+        required: false
+        description: Точное совпадение номера медкарты.
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        description: Регистронезависимая подстрока ФИО.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+      - Справочники
+      operationId: createPatient
+      summary: Создать запись пациента
+      description: Сервер назначает ID. Обязательные поля и ограничения определены схемой. Пропущенные необязательные
+        поля получают defaults.
+      x-roles:
+      - registrar
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRecord'
+              examples:
+                success:
+                  value:
+                    id: 1
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientInput'
+            examples:
+              request:
+                value:
+                  recordNumber: MR-0001
+                  fullName: Анна Иванова
+                  birthDate: '1995-04-12'
+                  phone: +7 900 000-00-01
+  /patients/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Справочники
+      operationId: getPatient
+      summary: Получить запись пациента
+      description: Чтение одной записи по ID.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    recordNumber: MR-0001
+                    fullName: Анна Иванова
+                    birthDate: '1995-04-12'
+                    phone: +7 900 000-00-01
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Справочники
+      operationId: updatePatient
+      summary: Изменить запись пациента
+      description: Частичное обновление. ID менять нельзя. Деактивация врача сохраняет его историю.
+      x-roles:
+      - registrar
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    recordNumber: MR-0001
+                    fullName: Анна Иванова
+                    birthDate: '1995-04-12'
+                    phone: +7 900 000-00-01
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientPatch'
+            examples:
+              request:
+                value:
+                  recordNumber: MR-0001
+                  fullName: Анна Иванова
+                  birthDate: '1995-04-12'
+                  phone: +7 900 000-00-01
+    delete:
+      tags:
+      - Справочники
+      operationId: deletePatient
+      summary: Удалить запись пациента
+      description: Удаляется только несвязанная запись. При наличии ссылок возвращается 409 linked_record.
+      x-roles:
+      - registrar
+      responses:
+        '204':
+          description: Запись удалена, тело отсутствует.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LinkedRecordConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /doctors:
+    get:
+      tags:
+      - Справочники
+      operationId: listDoctors
+      summary: 'Получить список: doctors'
+      description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
+        за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorPage'
+              examples:
+                success:
+                  value:
+                    items:
+                    - id: 1
+                      fullName: Иван Петров
+                      licenseNumber: DOC-0001
+                      specialtyId: 1
+                      active: true
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    items: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: sort
+        in: query
+        required: false
+        description: Один ключ; префикс - задаёт убывание. При равенстве ключа используется id по возрастанию. Неизвестный
+          ключ даёт 422.
+        schema:
+          type: string
+          enum:
+          - id
+          - -id
+          - fullName
+          - -fullName
+          - licenseNumber
+          - -licenseNumber
+          default: id
+      - name: specialtyId
+        in: query
+        required: false
+        description: Точная специальность; неизвестный ID даёт 404.
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: active
+        in: query
+        required: false
+        description: Отбор по активности.
+        schema:
+          type: boolean
+      - name: search
+        in: query
+        required: false
+        description: Регистронезависимая подстрока ФИО.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+      - Справочники
+      operationId: createDoctor
+      summary: Создать запись врача
+      description: Сервер назначает ID. Обязательные поля и ограничения определены схемой. Пропущенные необязательные
+        поля получают defaults.
+      x-roles:
+      - registrar
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRecord'
+              examples:
+                success:
+                  value:
+                    id: 1
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DoctorInput'
+            examples:
+              request:
+                value:
+                  fullName: Иван Петров
+                  licenseNumber: DOC-0001
+                  specialtyId: 1
+                  active: true
+  /doctors/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Справочники
+      operationId: getDoctor
+      summary: Получить запись врача
+      description: Чтение одной записи по ID.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Doctor'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    fullName: Иван Петров
+                    licenseNumber: DOC-0001
+                    specialtyId: 1
+                    active: true
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Справочники
+      operationId: updateDoctor
+      summary: Изменить запись врача
+      description: Частичное обновление. ID менять нельзя. Деактивация врача сохраняет его историю.
+      x-roles:
+      - registrar
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Doctor'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    fullName: Иван Петров
+                    licenseNumber: DOC-0001
+                    specialtyId: 1
+                    active: true
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DoctorPatch'
+            examples:
+              request:
+                value:
+                  fullName: Иван Петров
+                  licenseNumber: DOC-0001
+                  specialtyId: 1
+                  active: true
+    delete:
+      tags:
+      - Справочники
+      operationId: deleteDoctor
+      summary: Удалить запись врача
+      description: Удаляется только несвязанная запись. При наличии ссылок возвращается 409 linked_record.
+      x-roles:
+      - registrar
+      responses:
+        '204':
+          description: Запись удалена, тело отсутствует.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LinkedRecordConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /specialties:
+    get:
+      tags:
+      - Справочники
+      operationId: listSpecialtys
+      summary: 'Получить список: specialties'
+      description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
+        за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecialtyPage'
+              examples:
+                success:
+                  value:
+                    items:
+                    - id: 1
+                      name: Терапия
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    items: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: sort
+        in: query
+        required: false
+        description: Один ключ; префикс - задаёт убывание. При равенстве ключа используется id по возрастанию. Неизвестный
+          ключ даёт 422.
+        schema:
+          type: string
+          enum:
+          - id
+          - -id
+          - name
+          - -name
+          default: id
+      - name: search
+        in: query
+        required: false
+        description: Регистронезависимая подстрока названия.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+      - Справочники
+      operationId: createSpecialty
+      summary: Создать запись специальности
+      description: Сервер назначает ID. Обязательные поля и ограничения определены схемой. Пропущенные необязательные
+        поля получают defaults.
+      x-roles:
+      - registrar
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRecord'
+              examples:
+                success:
+                  value:
+                    id: 1
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecialtyInput'
+            examples:
+              request:
+                value:
+                  name: Терапия
+  /specialties/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Справочники
+      operationId: getSpecialty
+      summary: Получить запись специальности
+      description: Чтение одной записи по ID.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    name: Терапия
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Справочники
+      operationId: updateSpecialty
+      summary: Изменить запись специальности
+      description: Частичное обновление. ID менять нельзя. Деактивация врача сохраняет его историю.
+      x-roles:
+      - registrar
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    name: Терапия
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecialtyPatch'
+            examples:
+              request:
+                value:
+                  name: Терапия
+    delete:
+      tags:
+      - Справочники
+      operationId: deleteSpecialty
+      summary: Удалить запись специальности
+      description: Удаляется только несвязанная запись. При наличии ссылок возвращается 409 linked_record.
+      x-roles:
+      - registrar
+      responses:
+        '204':
+          description: Запись удалена, тело отсутствует.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LinkedRecordConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /diagnoses:
+    get:
+      tags:
+      - Справочники
+      operationId: listDiagnosiss
+      summary: 'Получить список: diagnoses'
+      description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
+        за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosisPage'
+              examples:
+                success:
+                  value:
+                    items:
+                    - id: 1
+                      code: J06.9
+                      name: Острая инфекция верхних дыхательных путей
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    items: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: sort
+        in: query
+        required: false
+        description: Один ключ; префикс - задаёт убывание. При равенстве ключа используется id по возрастанию. Неизвестный
+          ключ даёт 422.
+        schema:
+          type: string
+          enum:
+          - id
+          - -id
+          - code
+          - -code
+          - name
+          - -name
+          default: id
+      - name: code
+        in: query
+        required: false
+        description: Точный код диагноза.
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        description: Регистронезависимая подстрока названия.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+      - Справочники
+      operationId: createDiagnosis
+      summary: Создать запись диагноза
+      description: Сервер назначает ID. Обязательные поля и ограничения определены схемой. Пропущенные необязательные
+        поля получают defaults.
+      x-roles:
+      - registrar
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRecord'
+              examples:
+                success:
+                  value:
+                    id: 1
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiagnosisInput'
+            examples:
+              request:
+                value:
+                  code: J06.9
+                  name: Острая инфекция верхних дыхательных путей
+  /diagnoses/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Справочники
+      operationId: getDiagnosis
+      summary: Получить запись диагноза
+      description: Чтение одной записи по ID.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Diagnosis'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    code: J06.9
+                    name: Острая инфекция верхних дыхательных путей
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Справочники
+      operationId: updateDiagnosis
+      summary: Изменить запись диагноза
+      description: Частичное обновление. ID менять нельзя. Деактивация врача сохраняет его историю.
+      x-roles:
+      - registrar
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Diagnosis'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    code: J06.9
+                    name: Острая инфекция верхних дыхательных путей
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/UniqueConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiagnosisPatch'
+            examples:
+              request:
+                value:
+                  code: J06.9
+                  name: Острая инфекция верхних дыхательных путей
+    delete:
+      tags:
+      - Справочники
+      operationId: deleteDiagnosis
+      summary: Удалить запись диагноза
+      description: Удаляется только несвязанная запись. При наличии ссылок возвращается 409 linked_record.
+      x-roles:
+      - registrar
+      responses:
+        '204':
+          description: Запись удалена, тело отсутствует.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LinkedRecordConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /appointments:
+    get:
+      tags:
+      - Приёмы
+      operationId: listAppointments
+      summary: Получить приёмы
+      description: Фильтры объединяются через AND. Оба параметра периода передаются вместе; отбор по началу [from,to).
+        При отсутствии фильтров возвращаются все статусы. Исторический completed с result=null допустим.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentPage'
+              examples:
+                success:
+                  value:
+                    items:
+                    - id: 1
+                      patientId: 1
+                      doctorId: 1
+                      scheduledAt: '2030-01-15T10:00:00+03:00'
+                      duration: 30
+                      complaint: Кашель
+                      status: scheduled
+                      result: null
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    items: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+      - name: sort
+        in: query
+        required: false
+        description: Один ключ; префикс - задаёт убывание. При равенстве ключа используется id по возрастанию. Неизвестный
+          ключ даёт 422.
+        schema:
+          type: string
+          enum:
+          - id
+          - -id
+          - scheduledAt
+          - -scheduledAt
+          default: id
+      - name: patientId
+        in: query
+        required: false
+        description: ID пациента.
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: doctorId
+        in: query
+        required: false
+        description: ID врача.
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: status
+        in: query
+        required: false
+        description: Статус приёма.
+        schema:
+          $ref: '#/components/schemas/Status'
+      - name: from
+        in: query
+        required: false
+        description: Включённое начало периода по времени начала приёма; from < to.
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+        example: '2030-01-01T00:00:00+03:00'
+      - name: to
+        in: query
+        required: false
+        description: Исключённый конец периода по времени начала приёма.
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+        example: '2030-04-01T00:00:00+03:00'
+    post:
+      tags:
+      - Приёмы
+      operationId: bookAppointment
+      summary: Записать существующего пациента
+      description: Соответствует book. Врач должен быть активен. Интервалы [начало,конец) не пересекаются у врача
+        и пациента для scheduled/completed. cancelled освобождает время. При одновременном конфликте приоритет имеет
+        doctor_busy.
+      x-roles:
+      - registrar
+      responses:
+        '201':
+          description: Создан запланированный приём.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedRecord'
+              examples:
+                success:
+                  value:
+                    id: 1
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/BookingConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+            examples:
+              request:
+                value:
+                  patientId: 1
+                  doctorId: 1
+                  scheduledAt: '2030-01-15T10:00:00+03:00'
+                  duration: 30
+                  complaint: Кашель
+  /appointments/register-and-book:
+    post:
+      tags:
+      - Приёмы
+      operationId: registerAndBook
+      summary: Зарегистрировать пациента с первой записью
+      description: Соответствует register_and_book. Пациент и приём создаются атомарно. Любая ошибка, включая конфликт
+        времени или карты, не сохраняет ни одной из новых записей.
+      x-roles:
+      - registrar
+      responses:
+        '201':
+          description: Пациент и приём созданы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredAppointment'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    patientId: 1
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RegistrationConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAndBookRequest'
+            examples:
+              request:
+                value:
+                  patient:
+                    recordNumber: MR-0001
+                    fullName: Анна Иванова
+                    birthDate: '1995-04-12'
+                    phone: +7 900 000-00-01
+                  doctorId: 1
+                  scheduledAt: '2030-01-15T10:00:00+03:00'
+                  duration: 30
+                  complaint: Кашель
+  /appointments/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Приёмы
+      operationId: getAppointment
+      summary: Получить карточку приёма
+      description: Возвращает результаты, диагнозы и назначения. Отсутствие исторических клинических данных не является
+        ошибкой.
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                scheduled:
+                  value:
+                    id: 1
+                    patientId: 1
+                    doctorId: 1
+                    scheduledAt: '2030-01-15T10:00:00+03:00'
+                    duration: 30
+                    complaint: Кашель
+                    status: scheduled
+                    result: null
+                completed:
+                  value:
+                    id: 1
+                    patientId: 1
+                    doctorId: 1
+                    scheduledAt: '2030-01-15T10:00:00+03:00'
+                    duration: 30
+                    complaint: Кашель
+                    status: completed
+                    result:
+                      conclusion: Рекомендовано наблюдение
+                      diagnoses:
+                      - diagnosisId: 1
+                        primary: true
+                        note: ''
+                      prescriptions:
+                      - medication: Тестовый препарат
+                        dose: 1
+                        unit: таблетка
+                        timesPerDay: 2
+                        days: 5
+                        instructions: После еды
+                legacy:
+                  value:
+                    id: 1
+                    patientId: 1
+                    doctorId: 1
+                    scheduledAt: '2030-01-15T10:00:00+03:00'
+                    duration: 30
+                    complaint: Кашель
+                    status: completed
+                    result: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /appointments/{id}/reschedule:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Приёмы
+      operationId: rescheduleAppointment
+      summary: Перенести приём
+      description: Соответствует reschedule. Допустимо только для scheduled. Проверяется активность врача; конфликт
+        не меняет исходный интервал.
+      x-roles:
+      - registrar
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    patientId: 1
+                    doctorId: 1
+                    scheduledAt: '2030-01-15T10:00:00+03:00'
+                    duration: 30
+                    complaint: Кашель
+                    status: scheduled
+                    result: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RescheduleConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleRequest'
+            examples:
+              request:
+                value:
+                  scheduledAt: '2030-01-15T10:00:00+03:00'
+                  duration: 30
+  /appointments/{id}/cancel:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Приёмы
+      operationId: cancelAppointment
+      summary: Отменить приём
+      description: Соответствует cancel. Допустимо только для scheduled. Строка сохраняется, интервал освобождается.
+        Повтор возвращает 409 invalid_status. Тело запроса отсутствует.
+      x-roles:
+      - registrar
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    patientId: 1
+                    doctorId: 1
+                    scheduledAt: '2030-01-15T10:00:00+03:00'
+                    duration: 30
+                    complaint: Кашель
+                    status: cancelled
+                    result: null
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StatusConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /appointments/{id}/close:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Приёмы
+      operationId: closeAppointment
+      summary: Закрыть приём
+      description: Соответствует close_visit. Заключение, диагнозы, назначения и смена статуса сохраняются одной
+        транзакцией. Допустимо только для scheduled. Пустой список диагнозов допустим; иначе нужен ровно один основной.
+        Ошибка последнего назначения откатывает всё. Из двух параллельных закрытий успешно только одно, повтор даёт
+        409 invalid_status.
+      x-roles:
+      - doctor
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                success:
+                  value:
+                    id: 1
+                    patientId: 1
+                    doctorId: 1
+                    scheduledAt: '2030-01-15T10:00:00+03:00'
+                    duration: 30
+                    complaint: Кашель
+                    status: completed
+                    result:
+                      conclusion: Рекомендовано наблюдение
+                      diagnoses:
+                      - diagnosisId: 1
+                        primary: true
+                        note: ''
+                      prescriptions:
+                      - medication: Тестовый препарат
+                        dose: 1
+                        unit: таблетка
+                        timesPerDay: 2
+                        days: 5
+                        instructions: После еды
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StatusConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseVisitRequest'
+            examples:
+              request:
+                value:
+                  conclusion: Рекомендовано наблюдение
+                  diagnoses:
+                  - diagnosisId: 1
+                    primary: true
+                    note: ''
+                  prescriptions:
+                  - medication: Тестовый препарат
+                    dose: 1
+                    unit: таблетка
+                    timesPerDay: 2
+                    days: 5
+                    instructions: После еды
+  /reports/doctor-schedule:
+    get:
+      tags:
+      - Отчёты
+      operationId: getDoctorSchedule
+      summary: Расписание врача
+      description: '06.1, doctor_schedule.sql. Все статусы; порядок scheduledAt, appointmentId. Типы колонок: ID,
+        ID, string, ID, string, Timestamp, Duration, Status. Порядок фиксирован. Пагинация применяется после всех
+        вычислений, включая LAG и RANK; total — число строк до пагинации.'
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorScheduleReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - appointmentId
+                    - doctorId
+                    - doctorName
+                    - patientId
+                    - patientName
+                    - scheduledAt
+                    - duration
+                    - status
+                    rows:
+                    - - 1
+                      - 1
+                      - Иван Петров
+                      - 1
+                      - Анна Иванова
+                      - '2030-01-15T10:00:00+03:00'
+                      - 30
+                      - scheduled
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - appointmentId
+                    - doctorId
+                    - doctorName
+                    - patientId
+                    - patientName
+                    - scheduledAt
+                    - duration
+                    - status
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/DoctorId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/patient-history:
+    get:
+      tags:
+      - Отчёты
+      operationId: getPatientHistory
+      summary: История пациента
+      description: '06.1, patient_visit_history.sql. Одна строка на приём, включая legacy. Порядок scheduledAt DESC,
+        appointmentId DESC. Типы: ID, ID, ID, string, Timestamp, Duration, Status, string|null, string|null, string|null.
+        Порядок фиксирован. Пагинация применяется после всех вычислений, включая LAG и RANK; total — число строк
+        до пагинации.'
+      x-roles:
+      - registrar
+      - doctor
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientHistoryReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - appointmentId
+                    - patientId
+                    - doctorId
+                    - doctorName
+                    - scheduledAt
+                    - duration
+                    - status
+                    - conclusion
+                    - primaryDiagnosisCode
+                    - primaryDiagnosisName
+                    rows:
+                    - - 1
+                      - 1
+                      - 1
+                      - Иван Петров
+                      - '2030-01-15T10:00:00+03:00'
+                      - 30
+                      - completed
+                      - null
+                      - null
+                      - null
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - appointmentId
+                    - patientId
+                    - doctorId
+                    - doctorName
+                    - scheduledAt
+                    - duration
+                    - status
+                    - conclusion
+                    - primaryDiagnosisCode
+                    - primaryDiagnosisName
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/PatientId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/without-booking:
+    get:
+      tags:
+      - Отчёты
+      operationId: getWithoutBooking
+      summary: Пациенты без будущей записи
+      description: '06.2, patients_without_upcoming_appointments.sql. Пациент имеет completed и не имеет scheduled
+        после asOf. Порядок patientId. Типы: ID, string, string. Порядок фиксирован. Пагинация применяется после
+        всех вычислений, включая LAG и RANK; total — число строк до пагинации.'
+      x-roles:
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WithoutBookingReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - patientId
+                    - recordNumber
+                    - fullName
+                    rows:
+                    - - 1
+                      - MR-0001
+                      - Анна Иванова
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - patientId
+                    - recordNumber
+                    - fullName
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - name: asOf
+        in: query
+        required: true
+        description: Контрольный момент. Будущее означает scheduledAt > asOf; cancelled не исключает пациента.
+        schema:
+          $ref: '#/components/schemas/Timestamp'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/without-conclusion:
+    get:
+      tags:
+      - Отчёты
+      operationId: getWithoutConclusion
+      summary: Завершённые приёмы без заключения
+      description: '06.2, completed_appointments_without_conclusion.sql. Порядок scheduledAt DESC, appointmentId
+        DESC. Типы: ID, ID, ID, Timestamp. Порядок фиксирован. Пагинация применяется после всех вычислений, включая
+        LAG и RANK; total — число строк до пагинации.'
+      x-roles:
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WithoutConclusionReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - appointmentId
+                    - patientId
+                    - doctorId
+                    - scheduledAt
+                    rows:
+                    - - 1
+                      - 1
+                      - 1
+                      - '2030-01-15T10:00:00+03:00'
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - appointmentId
+                    - patientId
+                    - doctorId
+                    - scheduledAt
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/frequent-diagnoses:
+    get:
+      tags:
+      - Отчёты
+      operationId: getFrequentDiagnoses
+      summary: Частые основные диагнозы
+      description: '06.3, frequent_primary_diagnoses.sql. Только completed и основной диагноз. Порядок visitCount
+        DESC, code, diagnosisId. Типы: ID, string, string, integer>=1. Порядок фиксирован. Пагинация применяется
+        после всех вычислений, включая LAG и RANK; total — число строк до пагинации.'
+      x-roles:
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrequentDiagnosesReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - diagnosisId
+                    - code
+                    - name
+                    - visitCount
+                    rows:
+                    - - 1
+                      - J06.9
+                      - Острая инфекция верхних дыхательных путей
+                      - 2
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - diagnosisId
+                    - code
+                    - name
+                    - visitCount
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/SpecialtyId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: minimum
+        in: query
+        required: false
+        description: Включённый минимальный порог количества завершённых визитов.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/prescriptions:
+    get:
+      tags:
+      - Отчёты
+      operationId: getPrescriptions
+      summary: Назначения за период
+      description: '06.3, prescriptions_by_period.sql. Период по началу приёма. Порядок scheduledAt, prescriptionId.
+        Типы: ID, ID, ID, ID, string, ID, Timestamp, string, number>0, string, integer 1..12, integer 1..365, string|null.
+        Порядок фиксирован. Пагинация применяется после всех вычислений, включая LAG и RANK; total — число строк
+        до пагинации.'
+      x-roles:
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionsReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - prescriptionId
+                    - appointmentId
+                    - patientId
+                    - doctorId
+                    - doctorName
+                    - specialtyId
+                    - scheduledAt
+                    - medication
+                    - dose
+                    - unit
+                    - timesPerDay
+                    - days
+                    - instructions
+                    rows:
+                    - - 1
+                      - 1
+                      - 1
+                      - 1
+                      - Иван Петров
+                      - 1
+                      - '2030-01-15T10:00:00+03:00'
+                      - Тестовый препарат
+                      - 1
+                      - таблетка
+                      - 2
+                      - 5
+                      - null
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - prescriptionId
+                    - appointmentId
+                    - patientId
+                    - doctorId
+                    - doctorName
+                    - specialtyId
+                    - scheduledAt
+                    - medication
+                    - dose
+                    - unit
+                    - timesPerDay
+                    - days
+                    - instructions
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/SpecialtyId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: medication
+        in: query
+        required: true
+        description: Точное название препарата.
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/weekly-workload:
+    get:
+      tags:
+      - Отчёты
+      operationId: getWeeklyWorkload
+      summary: Недельная нагрузка врачей
+      description: '06.4, weekly_doctor_workload.sql. Недели по Europe/Moscow. Минуты scheduled/completed, доля
+        отмен от 0 до 1. RANK по минутам внутри недели и специальности. Порядок weekStart, workloadRank, doctorId.
+        Данные последнего успешного REFRESH, чтение не пересчитывает сводку. Типы: Date, ID, string, ID, string,
+        integer>=1, integer>=0, integer>=0, number 0..1, integer>=0, integer>=1. Порядок фиксирован. Пагинация применяется
+        после всех вычислений, включая LAG и RANK; total — число строк до пагинации.'
+      x-roles:
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyWorkloadReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - weekStart
+                    - doctorId
+                    - doctorName
+                    - specialtyId
+                    - specialtyName
+                    - totalAppointments
+                    - completedAppointments
+                    - cancelledAppointments
+                    - cancellationRate
+                    - bookedMinutes
+                    - workloadRank
+                    rows:
+                    - - '2030-01-07'
+                      - 1
+                      - Иван Петров
+                      - 1
+                      - Терапия
+                      - 3
+                      - 2
+                      - 1
+                      - 0.3333333333333333
+                      - 60
+                      - 1
+                    total: 1
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - weekStart
+                    - doctorId
+                    - doctorName
+                    - specialtyId
+                    - specialtyName
+                    - totalAppointments
+                    - completedAppointments
+                    - cancelledAppointments
+                    - cancellationRate
+                    - bookedMinutes
+                    - workloadRank
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/SpecialtyId'
+      - name: from
+        in: query
+        required: true
+        description: Включённая дата начала недели (понедельник), from < to.
+        schema:
+          $ref: '#/components/schemas/Date'
+      - name: to
+        in: query
+        required: true
+        description: Исключённая дата начала недели (понедельник).
+        schema:
+          $ref: '#/components/schemas/Date'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+  /reports/monthly-diagnoses:
+    get:
+      tags:
+      - Отчёты
+      operationId: getMonthlyDiagnoses
+      summary: Помесячная динамика диагнозов
+      description: '06.5, monthly_diagnosis_dynamics.sql. Сетка по всем диагнозам справочника и месяцам периода;
+        только completed и основные диагнозы. Неполные месяцы считаются в границах [from,to). Нули заполняются до
+        LAG; первое изменение NULL. Порядок diagnosisCode, diagnosisId, monthStart. Типы: Date, ID, string, string,
+        integer>=0, integer|null. Порядок фиксирован. Пагинация применяется после всех вычислений, включая LAG и
+        RANK; total — число строк до пагинации.'
+      x-roles:
+      - analyst
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyDiagnosesReport'
+              examples:
+                success:
+                  value:
+                    columns:
+                    - monthStart
+                    - diagnosisId
+                    - diagnosisCode
+                    - diagnosisName
+                    - visitCount
+                    - visitCountChange
+                    rows:
+                    - - '2030-01-01'
+                      - 1
+                      - J06.9
+                      - Острая инфекция верхних дыхательных путей
+                      - 2
+                      - null
+                    - - '2030-02-01'
+                      - 1
+                      - J06.9
+                      - Острая инфекция верхних дыхательных путей
+                      - 0
+                      - -2
+                    - - '2030-03-01'
+                      - 1
+                      - J06.9
+                      - Острая инфекция верхних дыхательных путей
+                      - 3
+                      - 3
+                    total: 3
+                    limit: 20
+                    offset: 0
+                empty:
+                  value:
+                    columns:
+                    - monthStart
+                    - diagnosisId
+                    - diagnosisCode
+                    - diagnosisName
+                    - visitCount
+                    - visitCountChange
+                    rows: []
+                    total: 0
+                    limit: 20
+                    offset: 0
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - $ref: '#/components/parameters/SpecialtyId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Offset'
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: ID ресурса.
+      schema:
+        $ref: '#/components/schemas/Id'
+    Limit:
+      name: limit
+      in: query
+      description: Число строк страницы, максимум 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      description: Число пропущенных строк после фильтрации и сортировки.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    From:
+      name: from
+      in: query
+      required: true
+      description: Включённое начало периода по времени начала приёма; from < to.
+      schema:
+        $ref: '#/components/schemas/Timestamp'
+      example: '2030-01-01T00:00:00+03:00'
+    To:
+      name: to
+      in: query
+      required: true
+      description: Исключённый конец периода по времени начала приёма.
+      schema:
+        $ref: '#/components/schemas/Timestamp'
+      example: '2030-04-01T00:00:00+03:00'
+    SpecialtyId:
+      name: specialtyId
+      in: query
+      required: true
+      description: Специальность врача.
+      schema:
+        $ref: '#/components/schemas/Id'
+    DoctorId:
+      name: doctorId
+      in: query
+      required: true
+      description: Врач.
+      schema:
+        $ref: '#/components/schemas/Id'
+    PatientId:
+      name: patientId
+      in: query
+      required: true
+      description: Пациент.
+      schema:
+        $ref: '#/components/schemas/Id'
+  responses:
+    NotFound:
+      description: Неизвестный ID ресурса или ссылки в теле/фильтре.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            not_found:
+              value:
+                code: not_found
+                message: Запись не найдена.
+    ValidationError:
+      description: Неверный JSON, тип, обязательное поле, параметр, неизвестное поле, период from >= to или нарушение
+        правил клинического ввода.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            validation_error:
+              value:
+                code: validation_error
+                message: Проверьте поля запроса.
+                details:
+                - field: scheduledAt
+                  message: Укажите дату и время со смещением.
+    Unavailable:
+      description: База данных недоступна.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unavailable:
+              value:
+                code: unavailable
+                message: База данных временно недоступна.
+    InternalError:
+      description: Неожиданная ошибка сервиса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            internal_error:
+              value:
+                code: internal_error
+                message: Внутренняя ошибка сервиса.
+    BookingConflict:
+      description: Конфликт бизнес-правил; никаких частичных изменений.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            doctor_busy:
+              value:
+                code: doctor_busy
+                message: Врач уже занят в этом интервале.
+            patient_busy:
+              value:
+                code: patient_busy
+                message: У пациента уже есть приём в этом интервале.
+            inactive_doctor:
+              value:
+                code: inactive_doctor
+                message: Нельзя записаться к неактивному врачу.
+    RegistrationConflict:
+      description: Конфликт бизнес-правил; никаких частичных изменений.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            doctor_busy:
+              value:
+                code: doctor_busy
+                message: Врач уже занят в этом интервале.
+            patient_busy:
+              value:
+                code: patient_busy
+                message: У пациента уже есть приём в этом интервале.
+            inactive_doctor:
+              value:
+                code: inactive_doctor
+                message: Нельзя записаться к неактивному врачу.
+            duplicate_record:
+              value:
+                code: duplicate_record
+                message: Запись с таким уникальным значением уже существует.
+    RescheduleConflict:
+      description: Конфликт бизнес-правил; никаких частичных изменений.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            doctor_busy:
+              value:
+                code: doctor_busy
+                message: Врач уже занят в этом интервале.
+            patient_busy:
+              value:
+                code: patient_busy
+                message: У пациента уже есть приём в этом интервале.
+            inactive_doctor:
+              value:
+                code: inactive_doctor
+                message: Нельзя записаться к неактивному врачу.
+            invalid_status:
+              value:
+                code: invalid_status
+                message: Операция доступна только для запланированного приёма.
+    StatusConflict:
+      description: Конфликт бизнес-правил; никаких частичных изменений.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid_status:
+              value:
+                code: invalid_status
+                message: Операция доступна только для запланированного приёма.
+    UniqueConflict:
+      description: Уникальное значение уже занято.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            duplicate_record:
+              value:
+                code: duplicate_record
+                message: Запись с таким уникальным значением уже существует.
+    LinkedRecordConflict:
+      description: У записи есть связанные данные.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            linked_record:
+              value:
+                code: linked_record
+                message: 'Удаление невозможно: у записи есть связанные данные.'
+  schemas:
+    Id:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+      description: Положительный ID, точно представимый в JavaScript. Большие значения отклоняются с 422.
+      example: 1
+    Timestamp:
+      type: string
+      format: date-time
+      pattern: (Z|[+-]\d{2}:\d{2})$
+      description: RFC 3339 с обязательным Z или смещением. Время без зоны отклоняется. Ответы нормализуются к +03:00
+        (Europe/Moscow).
+      example: '2030-01-15T10:00:00+03:00'
+    Date:
+      type: string
+      format: date
+      example: '2030-01-07'
+    Duration:
+      type: integer
+      minimum: 10
+      maximum: 240
+      description: Длительность приёма в минутах.
+      example: 30
+    Status:
+      type: string
+      enum:
+      - scheduled
+      - completed
+      - cancelled
+      example: scheduled
+    PatientInput:
+      type: object
+      additionalProperties: false
+      required:
+      - recordNumber
+      - fullName
+      - birthDate
+      properties:
+        recordNumber:
+          type: string
+          maxLength: 20
+          minLength: 1
+          pattern: \S
+        fullName:
+          type: string
+          minLength: 1
+          pattern: \S
+        birthDate:
+          type: string
+          format: date
+          description: Дата рождения не позднее текущей московской даты.
+        phone:
+          type: string
+          maxLength: 20
+          default: ''
+    DoctorInput:
+      type: object
+      additionalProperties: false
+      required:
+      - fullName
+      - licenseNumber
+      - specialtyId
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          pattern: \S
+        licenseNumber:
+          type: string
+          maxLength: 30
+          minLength: 1
+          pattern: \S
+        specialtyId:
+          $ref: '#/components/schemas/Id'
+        active:
+          type: boolean
+          default: true
+    SpecialtyInput:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+    DiagnosisInput:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - name
+      properties:
+        code:
+          type: string
+          maxLength: 12
+          minLength: 1
+          pattern: \S
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+    VisitDiagnosis:
+      type: object
+      additionalProperties: false
+      required:
+      - diagnosisId
+      - primary
+      properties:
+        diagnosisId:
+          $ref: '#/components/schemas/Id'
+        primary:
+          type: boolean
+        note:
+          type: string
+          default: ''
+    Prescription:
+      type: object
+      additionalProperties: false
+      required:
+      - medication
+      - dose
+      - unit
+      - timesPerDay
+      - days
+      properties:
+        medication:
+          type: string
+          minLength: 1
+          pattern: \S
+        dose:
+          type: number
+          minimum: 0.01
+          maximum: 999999.99
+          description: Положительная доза; при сохранении округляется до двух знаков как PostgreSQL numeric(8,2).
+        unit:
+          type: string
+          minLength: 1
+          pattern: \S
+        timesPerDay:
+          type: integer
+          minimum: 1
+          maximum: 12
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        instructions:
+          type: string
+          default: ''
+    CloseVisitRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - conclusion
+      - diagnoses
+      - prescriptions
+      properties:
+        conclusion:
+          type: string
+          minLength: 1
+          pattern: \S
+        diagnoses:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitDiagnosis'
+          description: Уникальные diagnosisId. Пустой список допустим; непустой содержит ровно один primary=true.
+            Нарушение даёт 422.
+        prescriptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prescription'
+    ClinicalResult:
+      type: object
+      additionalProperties: false
+      required:
+      - conclusion
+      - diagnoses
+      - prescriptions
+      properties:
+        conclusion:
+          type: string
+          nullable: true
+          description: NULL, если историческое заключение отсутствует.
+        diagnoses:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitDiagnosis'
+        prescriptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prescription'
+      nullable: true
+      description: NULL при отсутствии клинических данных; исторический completed может не иметь заключения и диагнозов.
+    BookingRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - patientId
+      - doctorId
+      - scheduledAt
+      - duration
+      properties:
+        patientId:
+          $ref: '#/components/schemas/Id'
+        doctorId:
+          $ref: '#/components/schemas/Id'
+        scheduledAt:
+          $ref: '#/components/schemas/Timestamp'
+        duration:
+          $ref: '#/components/schemas/Duration'
+        complaint:
+          type: string
+          default: ''
+    RegisterAndBookRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - patient
+      - doctorId
+      - scheduledAt
+      - duration
+      properties:
+        patient:
+          $ref: '#/components/schemas/PatientInput'
+        doctorId:
+          $ref: '#/components/schemas/Id'
+        scheduledAt:
+          $ref: '#/components/schemas/Timestamp'
+        duration:
+          $ref: '#/components/schemas/Duration'
+        complaint:
+          type: string
+          default: ''
+    RescheduleRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - scheduledAt
+      - duration
+      properties:
+        scheduledAt:
+          $ref: '#/components/schemas/Timestamp'
+        duration:
+          $ref: '#/components/schemas/Duration'
+    CreatedRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+    RegisteredAppointment:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - patientId
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        patientId:
+          $ref: '#/components/schemas/Id'
+      description: id — ID созданного приёма; patientId — ID нового пациента.
+    Appointment:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - patientId
+      - doctorId
+      - scheduledAt
+      - duration
+      - status
+      - complaint
+      - result
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        patientId:
+          $ref: '#/components/schemas/Id'
+        doctorId:
+          $ref: '#/components/schemas/Id'
+        scheduledAt:
+          $ref: '#/components/schemas/Timestamp'
+        duration:
+          $ref: '#/components/schemas/Duration'
+        status:
+          $ref: '#/components/schemas/Status'
+        complaint:
+          type: string
+        result:
+          $ref: '#/components/schemas/ClinicalResult'
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          enum:
+          - not_found
+          - validation_error
+          - doctor_busy
+          - patient_busy
+          - invalid_status
+          - linked_record
+          - duplicate_record
+          - inactive_doctor
+          - unavailable
+          - internal_error
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+        details:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+                minLength: 1
+                pattern: \S
+              message:
+                type: string
+                minLength: 1
+                pattern: \S
+      description: Без SQL, имён таблиц и настроек подключения. details содержит путь к неверному полю; для query-параметров
+        — его имя.
+    Health:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ready
+          - unavailable
+    Patient:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - recordNumber
+      - fullName
+      - birthDate
+      - phone
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        recordNumber:
+          type: string
+          maxLength: 20
+          minLength: 1
+          pattern: \S
+        fullName:
+          type: string
+          minLength: 1
+          pattern: \S
+        birthDate:
+          type: string
+          format: date
+          description: Дата рождения не позднее текущей московской даты.
+        phone:
+          type: string
+          maxLength: 20
+      example:
+        id: 1
+        recordNumber: MR-0001
+        fullName: Анна Иванова
+        birthDate: '1995-04-12'
+        phone: +7 900 000-00-01
+    PatientPatch:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        recordNumber:
+          type: string
+          maxLength: 20
+          minLength: 1
+          pattern: \S
+        fullName:
+          type: string
+          minLength: 1
+          pattern: \S
+        birthDate:
+          type: string
+          format: date
+          description: Дата рождения не позднее текущей московской даты.
+        phone:
+          type: string
+          maxLength: 20
+      minProperties: 1
+      description: Передаются только изменяемые поля. Пропущенные поля сохраняются; null и неизвестные поля отклоняются.
+    PatientPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Patient'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    Doctor:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fullName
+      - licenseNumber
+      - specialtyId
+      - active
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fullName:
+          type: string
+          minLength: 1
+          pattern: \S
+        licenseNumber:
+          type: string
+          maxLength: 30
+          minLength: 1
+          pattern: \S
+        specialtyId:
+          $ref: '#/components/schemas/Id'
+        active:
+          type: boolean
+      example:
+        id: 1
+        fullName: Иван Петров
+        licenseNumber: DOC-0001
+        specialtyId: 1
+        active: true
+    DoctorPatch:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          pattern: \S
+        licenseNumber:
+          type: string
+          maxLength: 30
+          minLength: 1
+          pattern: \S
+        specialtyId:
+          $ref: '#/components/schemas/Id'
+        active:
+          type: boolean
+      minProperties: 1
+      description: Передаются только изменяемые поля. Пропущенные поля сохраняются; null и неизвестные поля отклоняются.
+    DoctorPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Doctor'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    Specialty:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+      example:
+        id: 1
+        name: Терапия
+    SpecialtyPatch:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+      minProperties: 1
+      description: Передаются только изменяемые поля. Пропущенные поля сохраняются; null и неизвестные поля отклоняются.
+    SpecialtyPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Specialty'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    Diagnosis:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+          maxLength: 12
+          minLength: 1
+          pattern: \S
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+      example:
+        id: 1
+        code: J06.9
+        name: Острая инфекция верхних дыхательных путей
+    DiagnosisPatch:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        code:
+          type: string
+          maxLength: 12
+          minLength: 1
+          pattern: \S
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+      minProperties: 1
+      description: Передаются только изменяемые поля. Пропущенные поля сохраняются; null и неизвестные поля отклоняются.
+    DiagnosisPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Diagnosis'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    AppointmentPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Appointment'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    DoctorScheduleReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - appointmentId
+            - doctorId
+            - doctorName
+            - patientId
+            - patientName
+            - scheduledAt
+            - duration
+            - status
+          minItems: 8
+          maxItems: 8
+          description: 'Точный порядок: appointmentId, doctorId, doctorName, patientId, patientName, scheduledAt,
+            duration, status.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 8
+            maxItems: 8
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.1, doctor_schedule.sql. Все статусы; порядок scheduledAt, appointmentId. Типы колонок: ID,
+        ID, string, ID, string, Timestamp, Duration, Status.'
+    PatientHistoryReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - appointmentId
+            - patientId
+            - doctorId
+            - doctorName
+            - scheduledAt
+            - duration
+            - status
+            - conclusion
+            - primaryDiagnosisCode
+            - primaryDiagnosisName
+          minItems: 10
+          maxItems: 10
+          description: 'Точный порядок: appointmentId, patientId, doctorId, doctorName, scheduledAt, duration, status,
+            conclusion, primaryDiagnosisCode, primaryDiagnosisName.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 10
+            maxItems: 10
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.1, patient_visit_history.sql. Одна строка на приём, включая legacy. Порядок scheduledAt DESC,
+        appointmentId DESC. Типы: ID, ID, ID, string, Timestamp, Duration, Status, string|null, string|null, string|null.'
+    WithoutBookingReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - patientId
+            - recordNumber
+            - fullName
+          minItems: 3
+          maxItems: 3
+          description: 'Точный порядок: patientId, recordNumber, fullName.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 3
+            maxItems: 3
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.2, patients_without_upcoming_appointments.sql. Пациент имеет completed и не имеет scheduled
+        после asOf. Порядок patientId. Типы: ID, string, string.'
+    WithoutConclusionReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - appointmentId
+            - patientId
+            - doctorId
+            - scheduledAt
+          minItems: 4
+          maxItems: 4
+          description: 'Точный порядок: appointmentId, patientId, doctorId, scheduledAt.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 4
+            maxItems: 4
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.2, completed_appointments_without_conclusion.sql. Порядок scheduledAt DESC, appointmentId
+        DESC. Типы: ID, ID, ID, Timestamp.'
+    FrequentDiagnosesReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - diagnosisId
+            - code
+            - name
+            - visitCount
+          minItems: 4
+          maxItems: 4
+          description: 'Точный порядок: diagnosisId, code, name, visitCount.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 4
+            maxItems: 4
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.3, frequent_primary_diagnoses.sql. Только completed и основной диагноз. Порядок visitCount
+        DESC, code, diagnosisId. Типы: ID, string, string, integer>=1.'
+    PrescriptionsReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - prescriptionId
+            - appointmentId
+            - patientId
+            - doctorId
+            - doctorName
+            - specialtyId
+            - scheduledAt
+            - medication
+            - dose
+            - unit
+            - timesPerDay
+            - days
+            - instructions
+          minItems: 13
+          maxItems: 13
+          description: 'Точный порядок: prescriptionId, appointmentId, patientId, doctorId, doctorName, specialtyId,
+            scheduledAt, medication, dose, unit, timesPerDay, days, instructions.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 13
+            maxItems: 13
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.3, prescriptions_by_period.sql. Период по началу приёма. Порядок scheduledAt, prescriptionId.
+        Типы: ID, ID, ID, ID, string, ID, Timestamp, string, number>0, string, integer 1..12, integer 1..365, string|null.'
+    WeeklyWorkloadReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - weekStart
+            - doctorId
+            - doctorName
+            - specialtyId
+            - specialtyName
+            - totalAppointments
+            - completedAppointments
+            - cancelledAppointments
+            - cancellationRate
+            - bookedMinutes
+            - workloadRank
+          minItems: 11
+          maxItems: 11
+          description: 'Точный порядок: weekStart, doctorId, doctorName, specialtyId, specialtyName, totalAppointments,
+            completedAppointments, cancelledAppointments, cancellationRate, bookedMinutes, workloadRank.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 11
+            maxItems: 11
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.4, weekly_doctor_workload.sql. Недели по Europe/Moscow. Минуты scheduled/completed, доля
+        отмен от 0 до 1. RANK по минутам внутри недели и специальности. Порядок weekStart, workloadRank, doctorId.
+        Данные последнего успешного REFRESH, чтение не пересчитывает сводку. Типы: Date, ID, string, ID, string,
+        integer>=1, integer>=0, integer>=0, number 0..1, integer>=0, integer>=1.'
+    MonthlyDiagnosesReport:
+      type: object
+      additionalProperties: false
+      required:
+      - columns
+      - rows
+      - total
+      - limit
+      - offset
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+            enum:
+            - monthStart
+            - diagnosisId
+            - diagnosisCode
+            - diagnosisName
+            - visitCount
+            - visitCountChange
+          minItems: 6
+          maxItems: 6
+          description: 'Точный порядок: monthStart, diagnosisId, diagnosisCode, diagnosisName, visitCount, visitCountChange.'
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              oneOf:
+              - type: string
+                nullable: true
+              - type: number
+            minItems: 6
+            maxItems: 6
+          description: Ячейки в порядке columns. NULL сохраняется JSON null. ID, счётчики, дозы и доли — числа.
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+      description: '06.5, monthly_diagnosis_dynamics.sql. Сетка по всем диагнозам справочника и месяцам периода;
+        только completed и основные диагнозы. Неполные месяцы считаются в границах [from,to). Нули заполняются до
+        LAG; первое изменение NULL. Порядок diagnosisCode, diagnosisId, monthStart. Типы: Date, ID, string, string,
+        integer>=0, integer|null.'
