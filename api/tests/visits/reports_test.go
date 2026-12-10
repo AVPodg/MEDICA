@@ -2,6 +2,8 @@ package visits
 
 import (
 	"database/sql"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -44,7 +46,7 @@ func TestVisitReports(t *testing.T) {
 			doctor, patient, start, status     string
 			duration                           int
 		}
-		var actual []entry
+		var got []entry
 		for rows.Next() {
 			var scheduleEntry entry
 			var start time.Time
@@ -53,17 +55,17 @@ func TestVisitReports(t *testing.T) {
 				t.Fatal(err)
 			}
 			scheduleEntry.start = start.UTC().Format(time.RFC3339)
-			actual = append(actual, scheduleEntry)
+			got = append(got, scheduleEntry)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		expected := []entry{
+		want := []entry{
 			{2, 1, 1, "Doctor One", "Patient One", "2030-01-15T07:00:00Z", "scheduled", 30},
 			{4, 1, 1, "Doctor One", "Patient One", "2030-01-15T07:30:00Z", "completed", 30},
 		}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("schedule = %+v, want %+v", actual, expected)
+		if !slices.Equal(got, want) {
+			t.Fatalf("schedule = %+v, want %+v", got, want)
 		}
 	})
 
@@ -75,7 +77,7 @@ func TestVisitReports(t *testing.T) {
 			duration                           int
 			conclusion, code, diagnosis        sql.NullString
 		}
-		var actual []visit
+		var got []visit
 		for rows.Next() {
 			var visitResult visit
 			var start time.Time
@@ -84,7 +86,7 @@ func TestVisitReports(t *testing.T) {
 				t.Fatal(err)
 			}
 			visitResult.start = start.UTC().Format(time.RFC3339)
-			actual = append(actual, visitResult)
+			got = append(got, visitResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
@@ -92,14 +94,28 @@ func TestVisitReports(t *testing.T) {
 		empty := sql.NullString{}
 		code := sql.NullString{String: "D1", Valid: true}
 		primary := sql.NullString{String: "Primary", Valid: true}
-		expected := []visit{
+		want := []visit{
 			{4, 1, 1, "Doctor One", "2030-01-15T07:30:00Z", "completed", 30,
 				sql.NullString{String: "Follow-up", Valid: true}, code, primary},
 			{2, 1, 1, "Doctor One", "2030-01-15T07:00:00Z", "scheduled", 30, empty, empty, empty},
 			{1, 1, 1, "Doctor One", "2030-01-15T06:30:00Z", "completed", 30, empty, code, primary},
 		}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("history = %+v, want %+v", actual, expected)
+		if !slices.Equal(got, want) {
+			t.Fatalf("history = %+v, want %+v", got, want)
 		}
 	})
+}
+
+func queryReport(t *testing.T, database *sql.DB, file string, args ...any) *sql.Rows {
+	t.Helper()
+	query, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "reports", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := database.Query(string(query), args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { rows.Close() })
+	return rows
 }

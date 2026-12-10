@@ -1,0 +1,2 @@
+appointment_key,medication_name,single_dose,dose_unit,times_per_day,duration_days,instructions
+A1,Тестовый препарат,1.00,мг,2,5,Тестовое назначение

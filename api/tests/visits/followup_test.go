@@ -41,21 +41,21 @@ func TestFollowupReports(t *testing.T) {
 			id           int
 			number, name string
 		}
-		var actual []patient
+		var got []patient
 		for rows.Next() {
 			var patientResult patient
 			if err := rows.Scan(&patientResult.id, &patientResult.number, &patientResult.name); err != nil {
 				t.Fatal(err)
 			}
-			actual = append(actual, patientResult)
+			got = append(got, patientResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
 
-		expected := []patient{{1, "P1", "Patient One"}}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("patients = %+v, want %+v", actual, expected)
+		want := []patient{{1, "P1", "Patient One"}}
+		if !slices.Equal(got, want) {
+			t.Fatalf("patients = %+v, want %+v", got, want)
 		}
 	})
 
@@ -65,7 +65,7 @@ func TestFollowupReports(t *testing.T) {
 			id, patientID, doctorID int
 			start                   string
 		}
-		var actual []visit
+		var got []visit
 		for rows.Next() {
 			var visitResult visit
 			var start time.Time
@@ -73,15 +73,15 @@ func TestFollowupReports(t *testing.T) {
 				t.Fatal(err)
 			}
 			visitResult.start = start.UTC().Format(time.RFC3339)
-			actual = append(actual, visitResult)
+			got = append(got, visitResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
 
-		expected := []visit{{1, 1, 1, "2030-01-01T06:00:00Z"}}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("appointments = %+v, want %+v", actual, expected)
+		want := []visit{{1, 1, 1, "2030-01-01T06:00:00Z"}}
+		if !slices.Equal(got, want) {
+			t.Fatalf("appointments = %+v, want %+v", got, want)
 		}
 	})
 }

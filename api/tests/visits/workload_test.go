@@ -1,6 +1,8 @@
 package visits
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -45,10 +47,11 @@ func TestWeeklyDoctorWorkload(t *testing.T) {
 		cancellationRate            float64
 		minutes, rank               int64
 	}
-	checkReport := func(t *testing.T, from, to string, expected []workload) {
+	checkReport := func(t *testing.T, from, to string, want []workload) {
 		t.Helper()
 		rows := queryReport(t, database, "weekly_doctor_workload.sql", 1, from, to)
-		var actual []workload
+		defer rows.Close()
+		var got []workload
 		for rows.Next() {
 			var workloadResult workload
 			var week time.Time
@@ -58,13 +61,13 @@ func TestWeeklyDoctorWorkload(t *testing.T) {
 				t.Fatal(err)
 			}
 			workloadResult.week = week.Format("2006-01-02")
-			actual = append(actual, workloadResult)
+			got = append(got, workloadResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("workload = %+v, want %+v", actual, expected)
+		if !slices.Equal(got, want) {
+			t.Fatalf("workload = %+v, want %+v", got, want)
 		}
 	}
 	initial := []workload{
@@ -83,7 +86,11 @@ func TestWeeklyDoctorWorkload(t *testing.T) {
 		execSQL(t, database, `INSERT INTO appointment (patient_id, doctor_id, scheduled_at, duration_minutes)
             VALUES (1, 3, '2030-01-08 14:00+03', 60)`)
 		checkReport(t, "2030-01-07", "2030-01-14", initial)
-		execSQL(t, database, readReportSQL(t, "refresh_weekly_doctor_workload.sql"))
+		refresh, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "reports", "refresh_weekly_doctor_workload.sql"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		execSQL(t, database, string(refresh))
 		checkReport(t, "2030-01-07", "2030-01-14", []workload{
 			{"2030-01-07", 3, "Doctor Three", 1, "Therapy", 2, 0, 0, 0, 90, 1},
 			{"2030-01-07", 1, "Doctor One", 1, "Therapy", 3, 2, 1, 1.0 / 3.0, 60, 2},

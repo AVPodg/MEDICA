@@ -28,15 +28,15 @@ func listMigrationFiles(directory string) ([]migrationFile, error) {
 		if entry.IsDir() || !strings.HasSuffix(name, ".up.sql") {
 			continue
 		}
-		version, err := parseMigrationVersion(name)
+		version, err := parseVersion(name)
 		if err != nil {
 			return nil, err
 		}
 		files = append(files, migrationFile{version: version, name: name})
 	}
 
-	slices.SortFunc(files, func(first, second migrationFile) int {
-		return cmp.Compare(first.version, second.version)
+	slices.SortFunc(files, func(a, b migrationFile) int {
+		return cmp.Compare(a.version, b.version)
 	})
 	for index := 1; index < len(files); index++ {
 		previous, current := files[index-1], files[index]
@@ -47,7 +47,7 @@ func listMigrationFiles(directory string) ([]migrationFile, error) {
 	return files, nil
 }
 
-func parseMigrationVersion(filename string) (int64, error) {
+func parseVersion(filename string) (int64, error) {
 	stem := strings.TrimSuffix(filename, ".up.sql")
 	number, description, _ := strings.Cut(stem, "_")
 	version, err := strconv.ParseUint(number, 10, 63)
@@ -58,8 +58,8 @@ func parseMigrationVersion(filename string) (int64, error) {
 }
 
 var (
-	beginStatement  = regexp.MustCompile(`(?i)^BEGIN\s*;\s*`)
-	commitStatement = regexp.MustCompile(`(?i)\bCOMMIT\s*;$`)
+	openingBegin  = regexp.MustCompile(`(?i)^BEGIN\s*;\s*`)
+	closingCommit = regexp.MustCompile(`(?i)\bCOMMIT\s*;$`)
 )
 
 func readMigrationSQL(directory, filename string) (string, error) {
@@ -67,15 +67,14 @@ func readMigrationSQL(directory, filename string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return stripOuterTransaction(string(content)), nil
+	return withoutTransactionWrapper(string(content)), nil
 }
 
-func stripOuterTransaction(script string) string {
+func withoutTransactionWrapper(script string) string {
 	script = strings.TrimSpace(script)
-	begin := beginStatement.FindStringIndex(script)
-	commit := commitStatement.FindStringIndex(script)
-	if begin == nil || commit == nil {
-		return script
+	if openingBegin.MatchString(script) && closingCommit.MatchString(script) {
+		script = openingBegin.ReplaceAllString(script, "")
+		script = closingCommit.ReplaceAllString(script, "")
 	}
-	return script[begin[1]:commit[0]]
+	return script
 }

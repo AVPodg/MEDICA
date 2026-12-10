@@ -14,14 +14,14 @@ func newTestSchema(t *testing.T) *sql.DB {
 	if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
 		t.Skip("set MEDICA_TEST_POSTGRES=1 and PG* to run PostgreSQL tests")
 	}
-	schemaConnection, err := sql.Open("postgres", "")
+	admin, err := sql.Open("postgres", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { schemaConnection.Close() })
+	t.Cleanup(func() { admin.Close() })
 	schema := fmt.Sprintf("visits_%d", time.Now().UnixNano())
-	execSQL(t, schemaConnection, "CREATE SCHEMA "+schema)
-	t.Cleanup(func() { execSQL(t, schemaConnection, "DROP SCHEMA "+schema+" CASCADE") })
+	execSQL(t, admin, "CREATE SCHEMA "+schema)
+	t.Cleanup(func() { execSQL(t, admin, "DROP SCHEMA "+schema+" CASCADE") })
 
 	database, err := sql.Open("postgres", "search_path="+schema)
 	if err != nil {
@@ -38,11 +38,11 @@ func applyMigrations(t *testing.T, database *sql.DB, pattern string) {
 		t.Fatalf("find migrations %s: %v", pattern, err)
 	}
 	for _, file := range files {
-		script, err := os.ReadFile(file)
+		sql, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		execSQL(t, database, string(script))
+		execSQL(t, database, string(sql))
 	}
 }
 
@@ -72,23 +72,4 @@ func execSQL(t *testing.T, database *sql.DB, query string, args ...any) {
 	if _, err := database.Exec(query, args...); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func readReportSQL(t *testing.T, filename string) string {
-	t.Helper()
-	content, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "reports", filename))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(content)
-}
-
-func queryReport(t *testing.T, database *sql.DB, file string, args ...any) *sql.Rows {
-	t.Helper()
-	rows, err := database.Query(readReportSQL(t, file), args...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { rows.Close() })
-	return rows
 }

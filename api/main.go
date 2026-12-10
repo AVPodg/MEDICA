@@ -6,26 +6,21 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
+	"github.com/AVPodg/MEDICA/api/internal/directory"
 	_ "github.com/lib/pq"
 )
 
-const (
-	listenAddress          = ":8000"
-	maxDatabaseConnections = 5
-	databasePingTimeout    = 3 * time.Second
-	requestHeaderTimeout   = 5 * time.Second
-)
-
-func health(checkDatabase func(context.Context) error) http.HandlerFunc {
+func health(ping func(context.Context) error) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
-		pingContext, cancel := context.WithTimeout(request.Context(), databasePingTimeout)
+		operationContext, cancel := context.WithTimeout(request.Context(), 3*time.Second)
 		defer cancel()
 
 		response.Header().Set("Content-Type", "application/json")
 		response.Header().Set("Cache-Control", "no-store")
-		if err := checkDatabase(pingContext); err != nil {
+		if err := ping(operationContext); err != nil {
 			response.WriteHeader(http.StatusServiceUnavailable)
 			io.WriteString(response, `{"status":"unavailable"}`)
 			return
@@ -40,14 +35,27 @@ func main() {
 		log.Fatal("invalid PostgreSQL connection configuration")
 	}
 	defer database.Close()
-	database.SetMaxOpenConns(maxDatabaseConnections)
+	database.SetMaxOpenConns(5)
 
-	routes := http.NewServeMux()
-	routes.HandleFunc("GET /health", health(database.PingContext))
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", health(database.PingContext))
+	store := directory.NewPostgresStore(database)
+	directory.Register(mux, store)
+	directory.RegisterAppointments(mux, store)
+	directory.RegisterClinical(mux, store)
+	reportsDirectory := os.Getenv("MEDICA_REPORTS_DIR")
+	if reportsDirectory == "" {
+		reportsDirectory = "../db/reports"
+	}
+	reports, err := directory.NewPostgresReports(database, os.DirFS(reportsDirectory))
+	if err != nil {
+		log.Fatal(err)
+	}
+	directory.RegisterReports(mux, reports)
 	server := &http.Server{
-		Addr:              listenAddress,
-		Handler:           routes,
-		ReadHeaderTimeout: requestHeaderTimeout,
+		Addr:              ":8000",
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Fatal(server.ListenAndServe())
 }

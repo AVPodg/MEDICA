@@ -1,17 +1,7 @@
-SELECT
-    prescription.prescription_id,
-    appointment.appointment_id,
-    appointment.patient_id,
-    doctor.doctor_id,
-    doctor.full_name AS doctor_name,
-    doctor.specialty_id,
-    appointment.scheduled_at,
-    prescription.medication_name,
-    prescription.single_dose,
-    prescription.dose_unit,
-    prescription.times_per_day,
-    prescription.duration_days,
-    prescription.instructions
+SELECT prescription.prescription_id, appointment.appointment_id, appointment.patient_id,
+       doctor.doctor_id, doctor.full_name AS doctor_name, doctor.specialty_id,
+       appointment.scheduled_at, prescription.medication_name, prescription.single_dose, prescription.dose_unit,
+       prescription.times_per_day, prescription.duration_days, prescription.instructions
 FROM prescription
 JOIN appointment ON appointment.appointment_id = prescription.appointment_id
 JOIN doctor ON doctor.doctor_id = appointment.doctor_id

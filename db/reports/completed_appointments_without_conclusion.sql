@@ -1,8 +1,4 @@
-SELECT
-    appointment.appointment_id,
-    appointment.patient_id,
-    appointment.doctor_id,
-    appointment.scheduled_at
+SELECT appointment.appointment_id, appointment.patient_id, appointment.doctor_id, appointment.scheduled_at
 FROM appointment
 WHERE appointment.status = 'completed'
   AND NOT EXISTS (

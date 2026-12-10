@@ -54,21 +54,21 @@ func TestClinicalReports(t *testing.T) {
 			code, name string
 			visits     int64
 		}
-		var actual []diagnosis
+		var got []diagnosis
 		for rows.Next() {
 			var diagnosisResult diagnosis
 			if err := rows.Scan(&diagnosisResult.id, &diagnosisResult.code, &diagnosisResult.name, &diagnosisResult.visits); err != nil {
 				t.Fatal(err)
 			}
-			actual = append(actual, diagnosisResult)
+			got = append(got, diagnosisResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
 
-		expected := []diagnosis{{1, "D1", "Primary", 2}}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("diagnoses = %+v, want %+v", actual, expected)
+		want := []diagnosis{{1, "D1", "Primary", 2}}
+		if !slices.Equal(got, want) {
+			t.Fatalf("diagnoses = %+v, want %+v", got, want)
 		}
 	})
 
@@ -80,7 +80,7 @@ func TestClinicalReports(t *testing.T) {
 			timesPerDay, durationDays                           int
 			instructions                                        string
 		}
-		var actual []prescription
+		var got []prescription
 		for rows.Next() {
 			var prescriptionResult prescription
 			var start time.Time
@@ -90,19 +90,19 @@ func TestClinicalReports(t *testing.T) {
 				t.Fatal(err)
 			}
 			prescriptionResult.start = start.UTC().Format(time.RFC3339)
-			actual = append(actual, prescriptionResult)
+			got = append(got, prescriptionResult)
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		expected := []prescription{{
+		want := []prescription{{
 			id: 1, appointmentID: 1, patientID: 1, doctorID: 1, specialtyID: 1,
 			doctor: "Doctor One", start: "2030-01-15T06:00:00Z",
 			medication: "Test medication", dose: "1.50", unit: "mg",
 			timesPerDay: 2, durationDays: 7, instructions: "After meal",
 		}}
-		if !slices.Equal(actual, expected) {
-			t.Fatalf("prescriptions = %+v, want %+v", actual, expected)
+		if !slices.Equal(got, want) {
+			t.Fatalf("prescriptions = %+v, want %+v", got, want)
 		}
 	})
 }

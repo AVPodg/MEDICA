@@ -9,7 +9,7 @@ import (
 )
 
 //go:embed prepare_session.sql
-var prepareMigrationSessionSQL string
+var prepareMigrationSession string
 
 const migrationLockID int64 = 0x4d4544494341
 
@@ -24,11 +24,11 @@ func applyPendingMigrations(operationContext context.Context, connection *sql.Co
 	}
 	defer connection.ExecContext(context.WithoutCancel(operationContext), "SELECT pg_advisory_unlock($1)", migrationLockID)
 
-	if _, err := connection.ExecContext(operationContext, prepareMigrationSessionSQL); err != nil {
+	if _, err := connection.ExecContext(operationContext, prepareMigrationSession); err != nil {
 		return fmt.Errorf("prepare migration session: %w", err)
 	}
 	for _, file := range files {
-		applied, err := isMigrationApplied(operationContext, connection, file.version)
+		applied, err := versionApplied(operationContext, connection, file.version)
 		if err != nil {
 			return fmt.Errorf("check %s: %w", file.name, err)
 		}
@@ -43,7 +43,7 @@ func applyPendingMigrations(operationContext context.Context, connection *sql.Co
 	return nil
 }
 
-func isMigrationApplied(operationContext context.Context, connection *sql.Conn, version int64) (bool, error) {
+func versionApplied(operationContext context.Context, connection *sql.Conn, version int64) (bool, error) {
 	const query = "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)"
 	var applied bool
 	err := connection.QueryRowContext(operationContext, query, version).Scan(&applied)
@@ -58,19 +58,16 @@ func applyMigration(operationContext context.Context, connection *sql.Conn, dire
 
 	transaction, err := connection.BeginTx(operationContext, nil)
 	if err != nil {
-		return fmt.Errorf("begin migration transaction: %w", err)
+		return err
 	}
 	defer transaction.Rollback()
 
 	if _, err := transaction.ExecContext(operationContext, "SELECT pg_temp.execute_migration_body($1)", script); err != nil {
-		return fmt.Errorf("execute migration SQL: %w", err)
+		return err
 	}
-	const recordAppliedMigration = "INSERT INTO schema_migrations (version, filename) VALUES ($1, $2)"
-	if _, err := transaction.ExecContext(operationContext, recordAppliedMigration, file.version, file.name); err != nil {
+	const recordVersion = "INSERT INTO schema_migrations (version, filename) VALUES ($1, $2)"
+	if _, err := transaction.ExecContext(operationContext, recordVersion, file.version, file.name); err != nil {
 		return fmt.Errorf("record version: %w", err)
 	}
-	if err := transaction.Commit(); err != nil {
-		return fmt.Errorf("commit migration: %w", err)
-	}
-	return nil
+	return transaction.Commit()
 }

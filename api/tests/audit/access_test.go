@@ -5,11 +5,19 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/lib/pq"
 )
+
+func applicationRole() string {
+	if role := os.Getenv("DB_APP_USER"); role != "" {
+		return role
+	}
+	return "medica_app"
+}
 
 func TestApplicationAccess(t *testing.T) {
 	if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
@@ -27,13 +35,77 @@ func TestApplicationAccess(t *testing.T) {
 	t.Cleanup(func() { owner.Close() })
 	installTestDatabase(t, operationContext, owner)
 
-	installOperationFixturesIfMissing(t, operationContext, owner)
+	var installed bool
+	if err := owner.QueryRowContext(operationContext, "SELECT to_regprocedure('public.book(bigint,bigint,timestamptz,integer,text)') IS NOT NULL").Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if !installed {
+		content, err := os.ReadFile("testdata/operations.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.ExecContext(operationContext, string(content)); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, err := owner.Exec(`DROP FUNCTION public.close_visit(bigint,text,jsonb,jsonb);
+				DROP FUNCTION public.cancel(bigint);
+				DROP FUNCTION public.reschedule(bigint,timestamptz,integer);
+				DROP FUNCTION public.register_and_book(varchar,text,date,varchar,bigint,timestamptz,integer,text);
+				DROP FUNCTION public.book(bigint,bigint,timestamptz,integer,text);`)
+			if err != nil {
+				t.Error(err)
+			}
+		})
+		t.Log("using test doubles for missing stages 03/04")
+	} else {
+		t.Log("using installed booking operations")
+	}
+	var clinicalOperationInstalled bool
+	err = owner.QueryRowContext(operationContext,
+		"SELECT to_regprocedure('public.close_visit(bigint,text,jsonb,jsonb)') IS NOT NULL",
+	).Scan(&clinicalOperationInstalled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !clinicalOperationInstalled {
+		content, err := os.ReadFile("testdata/close_visit.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.ExecContext(operationContext, string(content)); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := owner.Exec("DROP FUNCTION public.close_visit(bigint,text,jsonb,jsonb)"); err != nil {
+				t.Error(err)
+			}
+		})
+		t.Log("using installed booking functions and a test double for close_visit")
+	}
 	for index := 0; index < 2; index++ {
 		if _, err := owner.ExecContext(operationContext, "SELECT public.configure_app_access($1::name)", applicationRole()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	app, migrationUser := openApplicationConnection(t, operationContext, owner)
+	quote := func(value string) string {
+		return "'" + strings.ReplaceAll(strings.ReplaceAll(value, `\`, `\\`), "'", `\'`) + "'"
+	}
+	app, err := sql.Open("postgres", "user="+quote(applicationRole())+" password="+quote(os.Getenv("DB_APP_PASSWORD")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { app.Close() })
+	var actualUser, migrationUser string
+	if err := app.QueryRowContext(operationContext, "SELECT current_user").Scan(&actualUser); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.QueryRowContext(operationContext, "SELECT current_user").Scan(&migrationUser); err != nil {
+		t.Fatal(err)
+	}
+	if actualUser != applicationRole() || actualUser == migrationUser {
+		t.Fatalf("expected different real application and migration connections: app=%s, migration=%s", actualUser, migrationUser)
+	}
 
 	t.Run("report_views_remain_readable_after_access_refresh", func(t *testing.T) {
 		for _, view := range []string{"doctor_schedule", "patient_visit_history"} {
@@ -57,7 +129,26 @@ func TestApplicationAccess(t *testing.T) {
 		}
 	})
 	t.Run("directory_crud", func(t *testing.T) {
-		checkDirectoryCRUD(t, operationContext, app)
+		for _, testCase := range []struct{ table, insert, update string }{
+			{"specialty", "INSERT INTO public.specialty(name) VALUES ('CRUD specialty') RETURNING specialty_id", "name = 'Updated specialty'"},
+			{"patient", "INSERT INTO public.patient(medical_record_number,full_name,birth_date) VALUES ('CRUD-1','CRUD patient','2000-01-01') RETURNING patient_id", "phone = '+70000000000'"},
+			{"doctor", "INSERT INTO public.doctor(specialty_id,license_number,full_name) VALUES (1,'CRUD-L1','CRUD doctor') RETURNING doctor_id", "is_active = false"},
+			{"diagnosis", "INSERT INTO public.diagnosis(code,name) VALUES ('CRUD-D1','CRUD diagnosis') RETURNING diagnosis_id", "name = 'Updated diagnosis'"},
+		} {
+			t.Run(testCase.table, func(t *testing.T) {
+				transaction := begin(t, operationContext, app)
+				var recordID int64
+				if err := transaction.QueryRowContext(operationContext, testCase.insert).Scan(&recordID); err != nil {
+					t.Fatal(err)
+				}
+				execute(t, operationContext, transaction, fmt.Sprintf("UPDATE public.%s SET %s WHERE %s_id = %d", testCase.table, testCase.update, testCase.table, recordID))
+				var found bool
+				if err := transaction.QueryRowContext(operationContext, fmt.Sprintf("SELECT EXISTS(SELECT FROM public.%s WHERE %s_id = $1)", testCase.table, testCase.table), recordID).Scan(&found); err != nil || !found {
+					t.Fatalf("CRUD read: found=%v, error=%v", found, err)
+				}
+				execute(t, operationContext, transaction, fmt.Sprintf("DELETE FROM public.%s WHERE %s_id = %d", testCase.table, testCase.table, recordID))
+			})
+		}
 	})
 	var closedID int64
 	t.Run("server_operations_and_audit", func(t *testing.T) {
@@ -101,7 +192,37 @@ func TestApplicationAccess(t *testing.T) {
 		}
 	})
 	t.Run("direct_changes_denied", func(t *testing.T) {
-		checkDirectChangesDenied(t, operationContext, app, closedID, migrationUser)
+		for _, testCase := range []struct{ name, statement string }{
+			{"insert_appointment", "INSERT INTO public.appointment(patient_id,doctor_id,scheduled_at) VALUES (1,1,'2040-01-01 10:00+03')"},
+			{"update_status", fmt.Sprintf("UPDATE public.appointment SET status='scheduled' WHERE appointment_id=%d", closedID)},
+			{"delete_appointment", fmt.Sprintf("DELETE FROM public.appointment WHERE appointment_id=%d", closedID)},
+			{"insert_conclusion", "INSERT INTO public.medical_conclusion VALUES (1003,'Unauthorized',now())"},
+			{"update_conclusion", fmt.Sprintf("UPDATE public.medical_conclusion SET conclusion_text='Unauthorized' WHERE appointment_id=%d", closedID)},
+			{"delete_conclusion", fmt.Sprintf("DELETE FROM public.medical_conclusion WHERE appointment_id=%d", closedID)},
+			{"insert_diagnosis_link", "INSERT INTO public.appointment_diagnosis VALUES (1003,1,true,NULL)"},
+			{"update_diagnosis_link", fmt.Sprintf("UPDATE public.appointment_diagnosis SET is_primary=false WHERE appointment_id=%d", closedID)},
+			{"delete_diagnosis_link", fmt.Sprintf("DELETE FROM public.appointment_diagnosis WHERE appointment_id=%d", closedID)},
+			{"insert_prescription", "INSERT INTO public.prescription(appointment_id,medication_name,single_dose,dose_unit,times_per_day,duration_days) VALUES (1003,'Unauthorized',1,'mg',1,1)"},
+			{"update_prescription", fmt.Sprintf("UPDATE public.prescription SET single_dose=99 WHERE appointment_id=%d", closedID)},
+			{"delete_prescription", fmt.Sprintf("DELETE FROM public.prescription WHERE appointment_id=%d", closedID)},
+			{"read_audit", "SELECT * FROM public.audit_log"},
+			{"forge_audit", "INSERT INTO public.audit_log(table_name,row_id,operation,new_data) VALUES ('appointment',1,'INSERT','{}')"},
+			{"update_audit", "UPDATE public.audit_log SET row_id=0"},
+			{"delete_audit", "DELETE FROM public.audit_log"},
+			{"truncate_audit", "TRUNCATE public.audit_log"},
+			{"read_migration_history", "SELECT * FROM public.schema_migrations"},
+			{"change_primary_key", "UPDATE public.patient SET patient_id=DEFAULT WHERE patient_id=1"},
+			{"insert_explicit_primary_key", "INSERT INTO public.patient(patient_id,medical_record_number,full_name,birth_date) OVERRIDING SYSTEM VALUE VALUES (999,'X','X','2000-01-01')"},
+			{"change_audit_sequence", "SELECT setval('public.audit_log_audit_id_seq',1)"},
+			{"create_public_table", "CREATE TABLE public.unauthorized(value int)"},
+			{"disable_audit_trigger", "ALTER TABLE public.appointment DISABLE TRIGGER appointment_audit_change"},
+			{"configure_own_grants", "SELECT public.configure_app_access(current_user::name)"},
+			{"assume_migration_role", "SET ROLE " + pq.QuoteIdentifier(migrationUser)},
+		} {
+			t.Run(testCase.name, func(t *testing.T) {
+				requirePermissionDenied(t, operationContext, app, testCase.statement)
+			})
+		}
 	})
 	t.Run("linked_directory_delete_restricted", func(t *testing.T) {
 		_, err := app.ExecContext(operationContext, "DELETE FROM public.doctor WHERE doctor_id=1")
@@ -176,7 +297,21 @@ func TestApplicationAccess(t *testing.T) {
 		}
 	})
 	t.Run("access_down_and_up", func(t *testing.T) {
-		checkAccessMigrationRollback(t, operationContext, owner)
+		transaction := begin(t, operationContext, owner)
+		if _, err := transaction.ExecContext(operationContext, "SELECT set_config('medica.app_role', $1, true)", applicationRole()); err != nil {
+			t.Fatal(err)
+		}
+		execute(t, operationContext, transaction, migrationSQL(t, "000010_application_access.down.sql"))
+		var allowed bool
+		if err := transaction.QueryRowContext(operationContext, "SELECT has_column_privilege($1,'public.patient','phone','UPDATE')", applicationRole()).Scan(&allowed); err != nil || allowed {
+			t.Fatalf("down left a column grant: allowed=%v, error=%v", allowed, err)
+		}
+		execute(t, operationContext, transaction, migrationSQL(t, "000010_application_access.up.sql"))
+		if err := transaction.QueryRowContext(operationContext, `SELECT has_column_privilege($1,'public.patient','phone','UPDATE')
+			AND NOT has_column_privilege($1,'public.patient','patient_id','UPDATE')
+			AND NOT has_table_privilege($1,'public.appointment','UPDATE')`, applicationRole()).Scan(&allowed); err != nil || !allowed {
+			t.Fatalf("up did not restore the access policy: correct=%v, error=%v", allowed, err)
+		}
 	})
 }
 
@@ -186,83 +321,5 @@ func requirePermissionDenied(t *testing.T, operationContext context.Context, dat
 	databaseError, ok := err.(*pq.Error)
 	if !ok || databaseError.Code != "42501" {
 		t.Fatalf("expected insufficient_privilege (42501), got %v", err)
-	}
-}
-
-func checkDirectoryCRUD(t *testing.T, operationContext context.Context, app *sql.DB) {
-	t.Helper()
-	for _, testCase := range []struct{ table, insert, update string }{
-		{"specialty", "INSERT INTO public.specialty(name) VALUES ('CRUD specialty') RETURNING specialty_id", "name = 'Updated specialty'"},
-		{"patient", "INSERT INTO public.patient(medical_record_number,full_name,birth_date) VALUES ('CRUD-1','CRUD patient','2000-01-01') RETURNING patient_id", "phone = '+70000000000'"},
-		{"doctor", "INSERT INTO public.doctor(specialty_id,license_number,full_name) VALUES (1,'CRUD-L1','CRUD doctor') RETURNING doctor_id", "is_active = false"},
-		{"diagnosis", "INSERT INTO public.diagnosis(code,name) VALUES ('CRUD-D1','CRUD diagnosis') RETURNING diagnosis_id", "name = 'Updated diagnosis'"},
-	} {
-		t.Run(testCase.table, func(t *testing.T) {
-			transaction := begin(t, operationContext, app)
-			var recordID int64
-			if err := transaction.QueryRowContext(operationContext, testCase.insert).Scan(&recordID); err != nil {
-				t.Fatal(err)
-			}
-			execute(t, operationContext, transaction, fmt.Sprintf("UPDATE public.%s SET %s WHERE %s_id = %d", testCase.table, testCase.update, testCase.table, recordID))
-			var found bool
-			if err := transaction.QueryRowContext(operationContext, fmt.Sprintf("SELECT EXISTS(SELECT FROM public.%s WHERE %s_id = $1)", testCase.table, testCase.table), recordID).Scan(&found); err != nil || !found {
-				t.Fatalf("CRUD read: found=%v, error=%v", found, err)
-			}
-			execute(t, operationContext, transaction, fmt.Sprintf("DELETE FROM public.%s WHERE %s_id = %d", testCase.table, testCase.table, recordID))
-		})
-	}
-}
-
-func checkDirectChangesDenied(t *testing.T, operationContext context.Context, app *sql.DB, closedID int64, migrationUser string) {
-	t.Helper()
-	for _, testCase := range []struct{ name, statement string }{
-		{"insert_appointment", "INSERT INTO public.appointment(patient_id,doctor_id,scheduled_at) VALUES (1,1,'2040-01-01 10:00+03')"},
-		{"update_status", fmt.Sprintf("UPDATE public.appointment SET status='scheduled' WHERE appointment_id=%d", closedID)},
-		{"delete_appointment", fmt.Sprintf("DELETE FROM public.appointment WHERE appointment_id=%d", closedID)},
-		{"insert_conclusion", "INSERT INTO public.medical_conclusion VALUES (1003,'Unauthorized',now())"},
-		{"update_conclusion", fmt.Sprintf("UPDATE public.medical_conclusion SET conclusion_text='Unauthorized' WHERE appointment_id=%d", closedID)},
-		{"delete_conclusion", fmt.Sprintf("DELETE FROM public.medical_conclusion WHERE appointment_id=%d", closedID)},
-		{"insert_diagnosis_link", "INSERT INTO public.appointment_diagnosis VALUES (1003,1,true,NULL)"},
-		{"update_diagnosis_link", fmt.Sprintf("UPDATE public.appointment_diagnosis SET is_primary=false WHERE appointment_id=%d", closedID)},
-		{"delete_diagnosis_link", fmt.Sprintf("DELETE FROM public.appointment_diagnosis WHERE appointment_id=%d", closedID)},
-		{"insert_prescription", "INSERT INTO public.prescription(appointment_id,medication_name,single_dose,dose_unit,times_per_day,duration_days) VALUES (1003,'Unauthorized',1,'mg',1,1)"},
-		{"update_prescription", fmt.Sprintf("UPDATE public.prescription SET single_dose=99 WHERE appointment_id=%d", closedID)},
-		{"delete_prescription", fmt.Sprintf("DELETE FROM public.prescription WHERE appointment_id=%d", closedID)},
-		{"read_audit", "SELECT * FROM public.audit_log"},
-		{"forge_audit", "INSERT INTO public.audit_log(table_name,row_id,operation,new_data) VALUES ('appointment',1,'INSERT','{}')"},
-		{"update_audit", "UPDATE public.audit_log SET row_id=0"},
-		{"delete_audit", "DELETE FROM public.audit_log"},
-		{"truncate_audit", "TRUNCATE public.audit_log"},
-		{"read_migration_history", "SELECT * FROM public.schema_migrations"},
-		{"change_primary_key", "UPDATE public.patient SET patient_id=DEFAULT WHERE patient_id=1"},
-		{"insert_explicit_primary_key", "INSERT INTO public.patient(patient_id,medical_record_number,full_name,birth_date) OVERRIDING SYSTEM VALUE VALUES (999,'X','X','2000-01-01')"},
-		{"change_audit_sequence", "SELECT setval('public.audit_log_audit_id_seq',1)"},
-		{"create_public_table", "CREATE TABLE public.unauthorized(value int)"},
-		{"disable_audit_trigger", "ALTER TABLE public.appointment DISABLE TRIGGER appointment_audit_change"},
-		{"configure_own_grants", "SELECT public.configure_app_access(current_user::name)"},
-		{"assume_migration_role", "SET ROLE " + pq.QuoteIdentifier(migrationUser)},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			requirePermissionDenied(t, operationContext, app, testCase.statement)
-		})
-	}
-}
-
-func checkAccessMigrationRollback(t *testing.T, operationContext context.Context, owner *sql.DB) {
-	t.Helper()
-	transaction := begin(t, operationContext, owner)
-	if _, err := transaction.ExecContext(operationContext, "SELECT set_config('medica.app_role', $1, true)", applicationRole()); err != nil {
-		t.Fatal(err)
-	}
-	execute(t, operationContext, transaction, migrationSQL(t, "000010_application_access.down.sql"))
-	var allowed bool
-	if err := transaction.QueryRowContext(operationContext, "SELECT has_column_privilege($1,'public.patient','phone','UPDATE')", applicationRole()).Scan(&allowed); err != nil || allowed {
-		t.Fatalf("down left a column grant: allowed=%v, error=%v", allowed, err)
-	}
-	execute(t, operationContext, transaction, migrationSQL(t, "000010_application_access.up.sql"))
-	if err := transaction.QueryRowContext(operationContext, `SELECT has_column_privilege($1,'public.patient','phone','UPDATE')
-		AND NOT has_column_privilege($1,'public.patient','patient_id','UPDATE')
-		AND NOT has_table_privilege($1,'public.appointment','UPDATE')`, applicationRole()).Scan(&allowed); err != nil || !allowed {
-		t.Fatalf("up did not restore the access policy: correct=%v, error=%v", allowed, err)
 	}
 }

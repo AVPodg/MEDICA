@@ -14,10 +14,10 @@ services:
       DB_MIGRATION_USER: ${DB_MIGRATION_USER:-medica_migrator}
       DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./db/create-app-role.sql:/docker-entrypoint-initdb.d/10-create-app-role.sql:ro
-      - ./db/create-migration-role.sql:/docker-entrypoint-initdb.d/20-create-migration-role.sql:ro
-      - ./db/configure-schema-access.sql:/docker-entrypoint-initdb.d/30-configure-schema-access.sql:ro
+     - pgdata:/var/lib/postgresql/data
+     - ./db/create-app-role.sql:/docker-entrypoint-initdb.d/10-create-app-role.sql:ro
+     - ./db/create-migration-role.sql:/docker-entrypoint-initdb.d/20-create-migration-role.sql:ro
+     - ./db/configure-schema-access.sql:/docker-entrypoint-initdb.d/30-configure-schema-access.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
       interval: 5s
@@ -43,12 +43,34 @@ services:
     volumes:
       - ./migrations:/migrations:ro
 
+  data:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./data:/data
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${DB_NAME-medica}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      PGCONNECT_TIMEOUT: "5"
+
   api:
     build: ./api
     depends_on:
       migrate:
         condition: service_completed_successfully
+    volumes:
+      - ./db/reports:/reports:ro
     environment:
+      MEDICA_REPORTS_DIR: /reports
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
       PGDATABASE: ${DB_NAME-medica}

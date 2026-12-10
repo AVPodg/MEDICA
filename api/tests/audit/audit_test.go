@@ -7,7 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,6 +94,7 @@ func TestAudit(t *testing.T) {
 		requireEvents(t, operationContext, transaction, "appointment", 1001, []auditEvent{
 			{"UPDATE", before, snapshot(t, operationContext, transaction, "appointment", 1001)},
 		})
+
 	})
 }
 
@@ -228,4 +232,104 @@ func auditCount(t *testing.T, operationContext context.Context, querySource quer
 		t.Fatal(err)
 	}
 	return count
+}
+
+func begin(t *testing.T, operationContext context.Context, database *sql.DB) *sql.Tx {
+	t.Helper()
+	transaction, err := database.BeginTx(operationContext, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { transaction.Rollback() })
+	return transaction
+}
+
+func execute(t *testing.T, operationContext context.Context, transaction *sql.Tx, statement string) {
+	t.Helper()
+	if _, err := transaction.ExecContext(operationContext, statement); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func migrationSQL(t *testing.T, filename string) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", filename))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(string(content)), "COMMIT;"), "BEGIN;")
+}
+
+func installTestDatabase(t *testing.T, operationContext context.Context, database *sql.DB) {
+	t.Helper()
+	transaction := begin(t, operationContext, database)
+	if _, err := transaction.ExecContext(operationContext, "SELECT set_config('medica.app_role', $1, true)", applicationRole()); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := transaction.QueryRowContext(operationContext, `SELECT count(*) FROM pg_class
+		WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm', 'S', 'f')`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatal("audit tests require a separate empty database; do not point PGDATABASE at the application database")
+	}
+	execute(t, operationContext, transaction, `CREATE TABLE public.schema_migrations (
+		version bigint PRIMARY KEY, filename text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`)
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "migrations", "*.up.sql"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("find migrations: files=%v, error=%v", files, err)
+	}
+	sort.Strings(files)
+	for _, file := range files {
+		execute(t, operationContext, transaction, migrationSQL(t, filepath.Base(file)))
+	}
+	execute(t, operationContext, transaction, `
+		INSERT INTO public.specialty (specialty_id, name) OVERRIDING SYSTEM VALUE VALUES (1, 'Audit specialty');
+		INSERT INTO public.patient (patient_id, medical_record_number, full_name, birth_date)
+		    OVERRIDING SYSTEM VALUE VALUES (1, 'AUDIT-1', 'Patient 1', '2000-01-01'), (2, 'AUDIT-2', 'Patient 2', '2000-01-01');
+		INSERT INTO public.doctor (doctor_id, specialty_id, license_number, full_name)
+		    OVERRIDING SYSTEM VALUE VALUES (1, 1, 'AUDIT-L1', 'Doctor 1'), (2, 1, 'AUDIT-L2', 'Doctor 2');
+		INSERT INTO public.appointment (appointment_id, patient_id, doctor_id, scheduled_at, complaint)
+		    OVERRIDING SYSTEM VALUE VALUES (1001, 1, 1, '2030-01-01 10:00+03', 'Initial'), (1003, 2, 2, '2030-01-02 10:00+03', 'Initial');
+		INSERT INTO public.prescription
+		    (prescription_id, appointment_id, medication_name, single_dose, dose_unit, times_per_day, duration_days, instructions)
+		    OVERRIDING SYSTEM VALUE VALUES (2001, 1001, 'Baseline medication', 1, 'mg', 1, 1, 'Initial');`)
+	for table, recordID := range map[string]int{"specialty": 1, "patient": 2, "doctor": 2, "appointment": 1003, "prescription": 2001} {
+		if _, err := transaction.ExecContext(operationContext, "SELECT setval(pg_get_serial_sequence($1, $2), $3, true)", "public."+table, table+"_id", recordID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := transaction.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		cleanupTx, err := database.BeginTx(cleanupCtx, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer cleanupTx.Rollback()
+		if _, err := cleanupTx.ExecContext(cleanupCtx, "SELECT set_config('medica.app_role', $1, true)", applicationRole()); err != nil {
+			t.Error(err)
+			return
+		}
+		for index := len(files) - 1; index >= 0; index-- {
+			filename := strings.TrimSuffix(filepath.Base(files[index]), ".up.sql") + ".down.sql"
+			if _, err := cleanupTx.ExecContext(cleanupCtx, migrationSQL(t, filename)); err != nil {
+				t.Errorf("cleanup %s: %v", filename, err)
+				return
+			}
+		}
+		if _, err := cleanupTx.ExecContext(cleanupCtx, "DROP TABLE public.schema_migrations"); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := cleanupTx.Commit(); err != nil {
+			t.Error(err)
+		}
+	})
 }
