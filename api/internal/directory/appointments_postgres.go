@@ -73,19 +73,12 @@ func readAppointment(ctx context.Context, transaction *sql.Tx, id int64) (Appoin
          duration_minutes, status, COALESCE(complaint, '')
   FROM appointment
   WHERE appointment_id = $1`
-	var appointment Appointment
-	var start time.Time
-	err := transaction.QueryRowContext(ctx, query, id).Scan(
-		&appointment.ID,
-		&appointment.PatientID,
-		&appointment.DoctorID,
-		&start,
-		&appointment.Duration,
-		&appointment.Status,
-		&appointment.Complaint,
-	)
-	appointment.ScheduledAt = start.In(moscow).Format(time.RFC3339Nano)
-	return appointment, databaseError(err, false)
+	appointment, err := scanAppointment(transaction.QueryRowContext(ctx, query, id))
+	if err != nil {
+		return Appointment{}, err
+	}
+	appointment.Result, err = readClinicalResult(ctx, transaction, id)
+	return appointment, err
 }
 
 func (store *PostgresStore) Reschedule(ctx context.Context, id int64, input RescheduleRequest) (Appointment, error) {
