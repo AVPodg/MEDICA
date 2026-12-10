@@ -1,0 +1,34 @@
+=== RUN   TestStage09ConcurrentBooking
+=== RUN   TestStage09ConcurrentBooking/doctor/commit
+    transactions_test.go:67: READ COMMITTED precheck sees zero bookings while the first session already holds the slot
+    transactions_test.go:83: independent sessions 58306 and 58307: second waits for first
+    transactions_test.go:99: controlled error: SQLSTATE 23P01, constraint appointment_doctor_no_overlap
+    transactions_test.go:121: first commit: saved one appointment and one audit event; winner=First session
+=== RUN   TestStage09ConcurrentBooking/doctor/rollback
+    transactions_test.go:67: READ COMMITTED precheck sees zero bookings while the first session already holds the slot
+    transactions_test.go:83: independent sessions 58309 and 58310: second waits for first
+    transactions_test.go:121: first rollback: saved one appointment and one audit event; winner=Second session
+=== RUN   TestStage09ConcurrentBooking/patient/commit
+    transactions_test.go:67: READ COMMITTED precheck sees zero bookings while the first session already holds the slot
+    transactions_test.go:83: independent sessions 58312 and 58313: second waits for first
+    transactions_test.go:99: controlled error: SQLSTATE 23P01, constraint appointment_patient_no_overlap
+    transactions_test.go:121: first commit: saved one appointment and one audit event; winner=First session
+=== RUN   TestStage09ConcurrentBooking/patient/rollback
+    transactions_test.go:67: READ COMMITTED precheck sees zero bookings while the first session already holds the slot
+    transactions_test.go:83: independent sessions 58315 and 58316: second waits for first
+    transactions_test.go:121: first rollback: saved one appointment and one audit event; winner=Second session
+--- PASS: TestStage09ConcurrentBooking (0.73s)
+    --- PASS: TestStage09ConcurrentBooking/doctor/commit (0.19s)
+    --- PASS: TestStage09ConcurrentBooking/doctor/rollback (0.18s)
+    --- PASS: TestStage09ConcurrentBooking/patient/commit (0.18s)
+    --- PASS: TestStage09ConcurrentBooking/patient/rollback (0.18s)
+=== RUN   TestStage09AtomicOperations
+    transactions_test.go:184: controlled error: SQLSTATE 23P01, constraint appointment_doctor_no_overlap
+    transactions_test.go:188: registration error: all eight tables and audit unchanged
+    transactions_test.go:196: registration success: patient and first appointment saved together
+    transactions_test.go:204: controlled error: SQLSTATE 23514, constraint prescription_dose_positive_ck
+    transactions_test.go:208: last prescription error: conclusion, diagnoses, prescriptions, status and audit rolled back
+    transactions_test.go:225: closure success: completed, conclusion, primary diagnosis and two prescriptions saved together
+--- PASS: TestStage09AtomicOperations (0.20s)
+PASS
+ok  	github.com/AVPodg/MEDICA/api/tests/audit	0.937s

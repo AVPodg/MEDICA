@@ -2,6 +2,60 @@ volumes:
   pgdata:
 
 services:
+  verify:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: build
+    working_dir: /workspace/api
+    volumes:
+      - .:/workspace:ro
+    environment:
+      MEDICA_TEST_POSTGRES: "1"
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${TEST_DB_NAME:-medica_test}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      DB_APP_USER: ${DB_APP_USER:-medica_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
+    command: ["go", "test", "-count=1", "-v", "./..."]
+
+  benchmark:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: benchmark
+    volumes:
+      - ./db/reports:/reports:ro
+      - ./migrations:/migrations:ro
+      - ./docs/stage09/results:/results
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${BENCHMARK_DB_NAME:-medica_load}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+
+  history:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: history
+    volumes:
+      - ./db/history:/history:ro
+      - ./migrations:/migrations:ro
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${HISTORY_DB_NAME:-medica_history}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      DB_APP_USER: ${DB_APP_USER:-medica_app}
+
   db:
     image: postgres:17
     command: ["postgres", "-c", "timezone=Europe/Moscow"]

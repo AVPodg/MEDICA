@@ -56,6 +56,18 @@ jobs:
           go test -count=1 -v ./...
       - name: Check database schema and API recovery
         run: bash tests/ci/check-compose.sh
+      - name: Create isolated database for history upgrade tests
+        run: docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_history_test
+      - name: Verify preserved Lab2 history and rollback on conflict
+        working-directory: api
+        env:
+          MEDICA_TEST_HISTORY: '1'
+          PGHOST: 127.0.0.1
+          PGDATABASE: medica_history_test
+          PGUSER: medica_migrator
+          PGPASSWORD: ci-migrations
+          PGSSLMODE: disable
+        run: go test -count=1 -v ./cmd/history
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color
