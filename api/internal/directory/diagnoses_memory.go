@@ -1,0 +1,101 @@
+package directory
+
+import (
+	"cmp"
+	"context"
+	"strings"
+)
+
+func (store *MemoryStore) GetDiagnosis(_ context.Context, id int64) (Diagnosis, error) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	record, exists := store.diagnoses[id]
+	if !exists {
+		return Diagnosis{}, ErrNotFound
+	}
+	return record, nil
+}
+
+func (store *MemoryStore) ListDiagnoses(_ context.Context, options ListOptions) (Page[Diagnosis], error) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	items := []Diagnosis{}
+	for _, record := range store.diagnoses {
+		if options.Code != nil && record.Code != *options.Code {
+			continue
+		}
+		if !matchesSearch(record.Name, options.Search) {
+			continue
+		}
+		items = append(items, record)
+	}
+	return memoryPage(items, options, compareDiagnoses), nil
+}
+
+func compareDiagnoses(left, right Diagnosis, sortField string) int {
+	var comparison int
+	switch strings.TrimPrefix(sortField, "-") {
+	case "code":
+		comparison = cmp.Compare(left.Code, right.Code)
+	case "name":
+		comparison = cmp.Compare(left.Name, right.Name)
+	default:
+		comparison = cmp.Compare(left.ID, right.ID)
+	}
+	if comparison == 0 {
+		return cmp.Compare(left.ID, right.ID)
+	}
+	if strings.HasPrefix(sortField, "-") {
+		return -comparison
+	}
+	return comparison
+}
+
+func (store *MemoryStore) checkDiagnosis(record Diagnosis) error {
+	for _, existing := range store.diagnoses {
+		if existing.ID == record.ID {
+			continue
+		}
+		if existing.Code == record.Code {
+			return ErrDuplicate
+		}
+	}
+	return nil
+}
+
+func (store *MemoryStore) CreateDiagnosis(_ context.Context, record Diagnosis) (int64, error) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	if err := store.checkDiagnosis(record); err != nil {
+		return 0, err
+	}
+	store.nextDiagnosisID++
+	record.ID = store.nextDiagnosisID
+	store.diagnoses[record.ID] = record
+	return record.ID, nil
+}
+
+func (store *MemoryStore) UpdateDiagnosis(_ context.Context, id int64, input DiagnosisInput) (Diagnosis, error) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	current, exists := store.diagnoses[id]
+	if !exists {
+		return Diagnosis{}, ErrNotFound
+	}
+	updated := input.applyTo(current)
+	if err := store.checkDiagnosis(updated); err != nil {
+		return Diagnosis{}, err
+	}
+	store.diagnoses[id] = updated
+	return updated, nil
+}
+
+func (store *MemoryStore) DeleteDiagnosis(_ context.Context, id int64) error {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	if _, exists := store.diagnoses[id]; !exists {
+		return ErrNotFound
+	}
+	delete(store.diagnoses, id)
+	return nil
+}

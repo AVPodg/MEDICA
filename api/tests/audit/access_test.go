@@ -59,7 +59,29 @@ func TestApplicationAccess(t *testing.T) {
 		})
 		t.Log("using test doubles for missing stages 03/04")
 	} else {
-		t.Log("using installed booking and clinical operations")
+		t.Log("using installed booking operations")
+	}
+	var clinicalOperationInstalled bool
+	err = owner.QueryRowContext(operationContext,
+		"SELECT to_regprocedure('public.close_visit(bigint,text,jsonb,jsonb)') IS NOT NULL",
+	).Scan(&clinicalOperationInstalled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !clinicalOperationInstalled {
+		content, err := os.ReadFile("testdata/close_visit.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := owner.ExecContext(operationContext, string(content)); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := owner.Exec("DROP FUNCTION public.close_visit(bigint,text,jsonb,jsonb)"); err != nil {
+				t.Error(err)
+			}
+		})
+		t.Log("using installed booking functions and a test double for close_visit")
 	}
 	for index := 0; index < 2; index++ {
 		if _, err := owner.ExecContext(operationContext, "SELECT public.configure_app_access($1::name)", applicationRole()); err != nil {
