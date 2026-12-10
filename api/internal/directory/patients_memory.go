@@ -96,6 +96,11 @@ func (store *MemoryStore) DeletePatient(_ context.Context, id int64) error {
 	if _, exists := store.patients[id]; !exists {
 		return ErrNotFound
 	}
+	for _, appointment := range store.appointments {
+		if appointment.PatientID == id {
+			return ErrLinked
+		}
+	}
 	delete(store.patients, id)
 	return nil
 }

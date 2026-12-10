@@ -101,6 +101,21 @@ func writeError(response http.ResponseWriter, err error) {
 	case errors.Is(err, ErrLinked):
 		status = http.StatusConflict
 		body = errorResponse{Code: "linked_record", Message: "У записи есть связанные данные."}
+	case errors.Is(err, ErrDoctorBusy):
+		status = http.StatusConflict
+		body = errorResponse{Code: "doctor_busy", Message: "Врач уже занят в этом интервале."}
+	case errors.Is(err, ErrPatientBusy):
+		status = http.StatusConflict
+		body = errorResponse{Code: "patient_busy", Message: "У пациента уже есть приём в этом интервале."}
+	case errors.Is(err, ErrInactiveDoctor):
+		status = http.StatusConflict
+		body = errorResponse{Code: "inactive_doctor", Message: "Врач не принимает новые записи."}
+	case errors.Is(err, ErrInvalidStatus):
+		status = http.StatusConflict
+		body = errorResponse{Code: "invalid_status", Message: "Операция доступна только для запланированного приёма."}
+	case errors.Is(err, ErrInvalidInput):
+		writeValidationError(response, "body")
+		return
 	case unavailable(err):
 		status = http.StatusServiceUnavailable
 		body = errorResponse{Code: "unavailable", Message: "База данных временно недоступна."}
@@ -157,22 +172,27 @@ func readJSON(response http.ResponseWriter, request *http.Request, input any, al
 		writeValidationError(response, "body")
 		return false
 	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil || len(fields) == 0 {
-		writeValidationError(response, "body")
-		return false
-	}
-	for name, value := range fields {
-		if !slices.Contains(allowedFields, name) || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-			writeValidationError(response, name)
-			return false
-		}
-	}
-	if err := json.Unmarshal(data, input); err != nil {
-		writeValidationError(response, "body")
+	if field := decodeObject(data, input, allowedFields); field != "" {
+		writeValidationError(response, field)
 		return false
 	}
 	return true
+}
+
+func decodeObject(data []byte, input any, allowedFields []string) string {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil || len(fields) == 0 {
+		return "body"
+	}
+	for name, value := range fields {
+		if !slices.Contains(allowedFields, name) || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			return name
+		}
+	}
+	if err := json.Unmarshal(data, input); err != nil {
+		return "body"
+	}
+	return ""
 }
 
 func validOptionalText(value string, maximumLength int) bool {

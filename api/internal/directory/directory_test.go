@@ -17,33 +17,45 @@ type jsonResponse map[string]any
 func TestDirectoryContract(t *testing.T) {
 	t.Run("memory", func(t *testing.T) { checkDirectoryContract(t, NewMemoryStore()) })
 	t.Run("postgres", func(t *testing.T) {
-		if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
-			t.Skip("set MEDICA_TEST_POSTGRES=1 and PG*")
-		}
-		admin, err := sql.Open("postgres", "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer admin.Close()
-		schema := fmt.Sprintf("directory_%d", time.Now().UnixNano())
-		if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
-			t.Fatal(err)
-		}
-		defer admin.Exec("DROP SCHEMA " + schema + " CASCADE")
-		database, err := sql.Open("postgres", "search_path="+schema)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer database.Close()
-		migration, err := os.ReadFile("../../../migrations/000001_init_schema.up.sql")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := database.Exec(string(migration)); err != nil {
-			t.Fatal(err)
-		}
+		database := directoryTestDatabase(t, "000001_init_schema.up.sql")
 		checkDirectoryContract(t, NewPostgresStore(database))
 	})
+}
+
+func directoryTestDatabase(t *testing.T, migrations ...string) *sql.DB {
+	t.Helper()
+	if os.Getenv("MEDICA_TEST_POSTGRES") != "1" {
+		t.Skip("set MEDICA_TEST_POSTGRES=1 and PG*")
+	}
+	admin, err := sql.Open("postgres", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { admin.Close() })
+	schema := fmt.Sprintf("directory_%d", time.Now().UnixNano())
+	if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := admin.Exec("DROP SCHEMA " + schema + " CASCADE"); err != nil {
+			t.Error(err)
+		}
+	})
+	database, err := sql.Open("postgres", "search_path="+schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	for _, filename := range migrations {
+		script, err := os.ReadFile("../../../migrations/" + filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := database.Exec(string(script)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return database
 }
 
 func requestJSON(t *testing.T, handler http.Handler, method, path, body string, status int) jsonResponse {

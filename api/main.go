@@ -38,7 +38,9 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(database.PingContext))
-	directory.Register(mux, directory.NewPostgresStore(database))
+	store := directory.NewPostgresStore(database)
+	directory.Register(mux, store)
+	directory.RegisterAppointments(mux, store)
 	server := &http.Server{
 		Addr:              ":8000",
 		Handler:           mux,

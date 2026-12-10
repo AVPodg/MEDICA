@@ -7,23 +7,26 @@ import (
 )
 
 type MemoryStore struct {
-	mutex           sync.Mutex
-	patients        map[int64]Patient
-	nextPatientID   int64
-	doctors         map[int64]Doctor
-	nextDoctorID    int64
-	specialties     map[int64]Specialty
-	nextSpecialtyID int64
-	diagnoses       map[int64]Diagnosis
-	nextDiagnosisID int64
+	appointments      map[int64]Appointment
+	nextAppointmentID int64
+	mutex             sync.Mutex
+	patients          map[int64]Patient
+	nextPatientID     int64
+	doctors           map[int64]Doctor
+	nextDoctorID      int64
+	specialties       map[int64]Specialty
+	nextSpecialtyID   int64
+	diagnoses         map[int64]Diagnosis
+	nextDiagnosisID   int64
 }
 
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		patients:    map[int64]Patient{},
-		doctors:     map[int64]Doctor{},
-		specialties: map[int64]Specialty{},
-		diagnoses:   map[int64]Diagnosis{},
+		appointments: map[int64]Appointment{},
+		patients:     map[int64]Patient{},
+		doctors:      map[int64]Doctor{},
+		specialties:  map[int64]Specialty{},
+		diagnoses:    map[int64]Diagnosis{},
 	}
 }
 

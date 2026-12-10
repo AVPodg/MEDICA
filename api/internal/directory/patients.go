@@ -1,6 +1,9 @@
 package directory
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
+)
 
 type Patient struct {
 	ID           int64  `json:"id"`
@@ -150,4 +153,12 @@ func (handler *Handler) deletePatient(response http.ResponseWriter, request *htt
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
+}
+
+func (input *PatientInput) UnmarshalJSON(data []byte) error {
+	type patientFields PatientInput
+	if field := decodeObject(data, (*patientFields)(input), patientsFields); field != "" {
+		return errors.New("invalid patient field: " + field)
+	}
+	return nil
 }
