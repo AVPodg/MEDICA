@@ -79,6 +79,21 @@ func difference(after, before Counts) Counts {
 	}
 }
 
+func appointmentsForImport(batch *Batch) []Appointment {
+	ordered := make([]Appointment, 0, len(batch.Appointments))
+	for _, appointment := range batch.Appointments {
+		if appointment.Status == "cancelled" {
+			ordered = append(ordered, appointment)
+		}
+	}
+	for _, appointment := range batch.Appointments {
+		if appointment.Status != "cancelled" {
+			ordered = append(ordered, appointment)
+		}
+	}
+	return ordered
+}
+
 func Import(ctx context.Context, database *sql.DB, batch *Batch, progress io.Writer) (Counts, error) {
 	if err := batch.Validate(); err != nil {
 		return Counts{}, err
@@ -146,7 +161,7 @@ func Import(ctx context.Context, database *sql.DB, batch *Batch, progress io.Wri
 			Instructions: item.Instructions,
 		})
 	}
-	for index, item := range batch.Appointments {
+	for index, item := range appointmentsForImport(batch) {
 		var id int64
 		err := transaction.QueryRowContext(
 			ctx,

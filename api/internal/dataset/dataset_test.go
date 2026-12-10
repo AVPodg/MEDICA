@@ -217,6 +217,7 @@ func TestImportAtomicity(t *testing.T) {
 		}
 	}
 	directory := copyExample(t)
+	changeLastCell(t, directory, "appointments.csv", "status", "scheduled")
 	changeLastCell(t, directory, "appointments.csv", "scheduled_at", "2030-01-07T08:10:00+03:00")
 	batch, err := Read(directory)
 	if err != nil {
@@ -255,5 +256,23 @@ func TestImportAtomicity(t *testing.T) {
 	}
 	if actual := snapshot(t, database); actual != after {
 		t.Fatal("duplicate changed database")
+	}
+}
+
+func TestCancelledIntervalCanBeReused(t *testing.T) {
+	database := datasetDatabase(t)
+	directory := copyExample(t)
+	changeLastCell(t, directory, "appointments.csv", "scheduled_at", "2030-01-07T08:10:00+03:00")
+	batch, err := Read(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Import(context.Background(), database, batch, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var completed, cancelled int
+	err = database.QueryRow("SELECT count(*) FILTER (WHERE status='completed'),count(*) FILTER (WHERE status='cancelled') FROM appointment").Scan(&completed, &cancelled)
+	if err != nil || completed != 1 || cancelled != 1 {
+		t.Fatal(completed, cancelled, err)
 	}
 }
