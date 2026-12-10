@@ -1,0 +1,139 @@
+{
+  "Environment": {
+    "Database": "medica_stage09_load",
+    "PostgreSQL": "PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "Appointments": 100000,
+    "Completed": 60000,
+    "Patients": 2000,
+    "Prescriptions": 30000,
+    "SharedBuffers": "128MB",
+    "WorkMem": "4MB",
+    "ScheduleIndexBytes": 4128768,
+    "CompletedIndexBytes": 2457600,
+    "WorkloadIndexBytes": 139264
+  },
+  "Before": [
+    {
+      "Name": "doctor-schedule",
+      "MedianMS": 11.051,
+      "SharedHit": 2428,
+      "SharedRead": 0,
+      "Rows": 42,
+      "Scans": "Seq Scan",
+      "ResultSHA256": "b861660a0df396bc796386ad1599ad17c10d8e9b64482fd6c16f475924b29879",
+      "SQL": "SELECT appointment_id, doctor_id, doctor_name, patient_id, patient_name,\r\n       scheduled_at, duration_minutes, status\r\nFROM doctor_schedule\r\nWHERE doctor_id = $1 AND scheduled_at \u003e= $2 AND scheduled_at \u003c $3\r\nORDER BY scheduled_at, appointment_id",
+      "Arguments": [
+        1,
+        "2030-01-07T00:00:00+03:00",
+        "2030-01-14T00:00:00+03:00"
+      ]
+    },
+    {
+      "Name": "weekly-workload",
+      "MedianMS": 0.236,
+      "SharedHit": 47,
+      "SharedRead": 0,
+      "Rows": 4,
+      "Scans": "Seq Scan",
+      "ResultSHA256": "05b16216507b5976436b871761ce65d9678e744af16211f3fb0b6954df03f0d7",
+      "SQL": "SELECT week_start, doctor_id, doctor_name, specialty_id, specialty_name,\r\n       total_appointments, completed_appointments, cancelled_appointments,\r\n       cancellation_rate, booked_minutes, workload_rank\r\nFROM weekly_doctor_workload\r\nWHERE specialty_id = $1 AND week_start \u003e= $2::date AND week_start \u003c $3::date\r\nORDER BY week_start, workload_rank, doctor_id",
+      "Arguments": [
+        1,
+        "2030-01-07",
+        "2030-01-14"
+      ]
+    },
+    {
+      "Name": "monthly-diagnoses",
+      "MedianMS": 28.387,
+      "SharedHit": 5930,
+      "SharedRead": 0,
+      "Rows": 9,
+      "Scans": "CTE Scan; Function Scan; Index Scan appointment_one_primary_diagnosis_uk; Seq Scan; Subquery Scan",
+      "ResultSHA256": "19c5cbdf432f763058432464fdf7b7bc4ca08aa5d19ccf37e5226569bab6237d",
+      "SQL": "WITH report_period AS (\r\n    SELECT $2::timestamptz AS starts_at, $3::timestamptz AS ends_at\r\n),\r\ncalendar_months AS (\r\n    SELECT calendar.month_start::date AS month_start\r\n    FROM report_period\r\n    CROSS JOIN LATERAL GENERATE_SERIES(\r\n        DATE_TRUNC('month', report_period.starts_at AT TIME ZONE 'Europe/Moscow'),\r\n        DATE_TRUNC('month', report_period.ends_at AT TIME ZONE 'Europe/Moscow'),\r\n        INTERVAL '1 month'\r\n    ) AS calendar(month_start)\r\n    WHERE calendar.month_start \u003c (report_period.ends_at AT TIME ZONE 'Europe/Moscow')\r\n      AND report_period.starts_at \u003c report_period.ends_at\r\n),\r\ncompleted_visit_counts AS (\r\n    SELECT\r\n        DATE_TRUNC('month', appointment.scheduled_at AT TIME ZONE 'Europe/Moscow')::date AS month_start,\r\n        appointment_diagnosis.diagnosis_id,\r\n        COUNT(*) AS visit_count\r\n    FROM appointment\r\n    JOIN doctor ON doctor.doctor_id = appointment.doctor_id\r\n    JOIN appointment_diagnosis\r\n        ON appointment_diagnosis.appointment_id = appointment.appointment_id\r\n       AND appointment_diagnosis.is_primary\r\n    CROSS JOIN report_period\r\n    WHERE doctor.specialty_id = $1\r\n      AND appointment.status = 'completed'\r\n      AND appointment.scheduled_at \u003e= report_period.starts_at\r\n      AND appointment.scheduled_at \u003c report_period.ends_at\r\n    GROUP BY month_start, appointment_diagnosis.diagnosis_id\r\n),\r\nmonthly_counts AS (\r\n    SELECT\r\n        calendar_months.month_start,\r\n        diagnosis.diagnosis_id,\r\n        diagnosis.code AS diagnosis_code,\r\n        diagnosis.name AS diagnosis_name,\r\n        COALESCE(completed_visit_counts.visit_count, 0) AS visit_count\r\n    FROM calendar_months\r\n    CROSS JOIN diagnosis\r\n    LEFT JOIN completed_visit_counts\r\n        ON completed_visit_counts.month_start = calendar_months.month_start\r\n       AND completed_visit_counts.diagnosis_id = diagnosis.diagnosis_id\r\n)\r\nSELECT\r\n    month_start,\r\n    diagnosis_id,\r\n    diagnosis_code,\r\n    diagnosis_name,\r\n    visit_count,\r\n    visit_count - LAG(visit_count) OVER (\r\n        PARTITION BY diagnosis_id ORDER BY month_start\r\n    ) AS visit_count_change\r\nFROM monthly_counts\r\nORDER BY diagnosis_code, diagnosis_id, month_start",
+      "Arguments": [
+        1,
+        "2030-01-01T00:00:00+03:00",
+        "2030-04-01T00:00:00+03:00"
+      ]
+    },
+    {
+      "Name": "insert-100-appointments",
+      "MedianMS": 24.731,
+      "SharedHit": 2536,
+      "SharedRead": 0,
+      "Rows": 100,
+      "Scans": "Function Scan",
+      "ResultSHA256": "",
+      "SQL": "INSERT INTO appointment (patient_id, doctor_id, scheduled_at, duration_minutes, complaint)\n        SELECT $1, $2, $3::timestamptz + slot * interval '30 minutes',\n               30, 'Stage09 write measurement'\n        FROM generate_series(0, 99) AS slot RETURNING appointment_id",
+      "Arguments": [
+        1,
+        1,
+        "2034-08-01T14:00:00+03:00"
+      ]
+    }
+  ],
+  "After": [
+    {
+      "Name": "doctor-schedule",
+      "MedianMS": 0.348,
+      "SharedHit": 41,
+      "SharedRead": 0,
+      "Rows": 42,
+      "Scans": "Bitmap Heap Scan; Bitmap Index Scan appointment_doctor_period_idx; Seq Scan",
+      "ResultSHA256": "b861660a0df396bc796386ad1599ad17c10d8e9b64482fd6c16f475924b29879",
+      "SQL": "SELECT appointment_id, doctor_id, doctor_name, patient_id, patient_name,\r\n       scheduled_at, duration_minutes, status\r\nFROM doctor_schedule\r\nWHERE doctor_id = $1 AND scheduled_at \u003e= $2 AND scheduled_at \u003c $3\r\nORDER BY scheduled_at, appointment_id",
+      "Arguments": [
+        1,
+        "2030-01-07T00:00:00+03:00",
+        "2030-01-14T00:00:00+03:00"
+      ]
+    },
+    {
+      "Name": "weekly-workload",
+      "MedianMS": 0.02,
+      "SharedHit": 3,
+      "SharedRead": 0,
+      "Rows": 4,
+      "Scans": "Bitmap Heap Scan; Bitmap Index Scan weekly_workload_specialty_period_idx",
+      "ResultSHA256": "05b16216507b5976436b871761ce65d9678e744af16211f3fb0b6954df03f0d7",
+      "SQL": "SELECT week_start, doctor_id, doctor_name, specialty_id, specialty_name,\r\n       total_appointments, completed_appointments, cancelled_appointments,\r\n       cancellation_rate, booked_minutes, workload_rank\r\nFROM weekly_doctor_workload\r\nWHERE specialty_id = $1 AND week_start \u003e= $2::date AND week_start \u003c $3::date\r\nORDER BY week_start, workload_rank, doctor_id",
+      "Arguments": [
+        1,
+        "2030-01-07",
+        "2030-01-14"
+      ]
+    },
+    {
+      "Name": "monthly-diagnoses",
+      "MedianMS": 2.634,
+      "SharedHit": 3548,
+      "SharedRead": 0,
+      "Rows": 9,
+      "Scans": "CTE Scan; Function Scan; Index Only Scan appointment_completed_period_idx; Index Scan appointment_one_primary_diagnosis_uk; Seq Scan; Subquery Scan",
+      "ResultSHA256": "19c5cbdf432f763058432464fdf7b7bc4ca08aa5d19ccf37e5226569bab6237d",
+      "SQL": "WITH report_period AS (\r\n    SELECT $2::timestamptz AS starts_at, $3::timestamptz AS ends_at\r\n),\r\ncalendar_months AS (\r\n    SELECT calendar.month_start::date AS month_start\r\n    FROM report_period\r\n    CROSS JOIN LATERAL GENERATE_SERIES(\r\n        DATE_TRUNC('month', report_period.starts_at AT TIME ZONE 'Europe/Moscow'),\r\n        DATE_TRUNC('month', report_period.ends_at AT TIME ZONE 'Europe/Moscow'),\r\n        INTERVAL '1 month'\r\n    ) AS calendar(month_start)\r\n    WHERE calendar.month_start \u003c (report_period.ends_at AT TIME ZONE 'Europe/Moscow')\r\n      AND report_period.starts_at \u003c report_period.ends_at\r\n),\r\ncompleted_visit_counts AS (\r\n    SELECT\r\n        DATE_TRUNC('month', appointment.scheduled_at AT TIME ZONE 'Europe/Moscow')::date AS month_start,\r\n        appointment_diagnosis.diagnosis_id,\r\n        COUNT(*) AS visit_count\r\n    FROM appointment\r\n    JOIN doctor ON doctor.doctor_id = appointment.doctor_id\r\n    JOIN appointment_diagnosis\r\n        ON appointment_diagnosis.appointment_id = appointment.appointment_id\r\n       AND appointment_diagnosis.is_primary\r\n    CROSS JOIN report_period\r\n    WHERE doctor.specialty_id = $1\r\n      AND appointment.status = 'completed'\r\n      AND appointment.scheduled_at \u003e= report_period.starts_at\r\n      AND appointment.scheduled_at \u003c report_period.ends_at\r\n    GROUP BY month_start, appointment_diagnosis.diagnosis_id\r\n),\r\nmonthly_counts AS (\r\n    SELECT\r\n        calendar_months.month_start,\r\n        diagnosis.diagnosis_id,\r\n        diagnosis.code AS diagnosis_code,\r\n        diagnosis.name AS diagnosis_name,\r\n        COALESCE(completed_visit_counts.visit_count, 0) AS visit_count\r\n    FROM calendar_months\r\n    CROSS JOIN diagnosis\r\n    LEFT JOIN completed_visit_counts\r\n        ON completed_visit_counts.month_start = calendar_months.month_start\r\n       AND completed_visit_counts.diagnosis_id = diagnosis.diagnosis_id\r\n)\r\nSELECT\r\n    month_start,\r\n    diagnosis_id,\r\n    diagnosis_code,\r\n    diagnosis_name,\r\n    visit_count,\r\n    visit_count - LAG(visit_count) OVER (\r\n        PARTITION BY diagnosis_id ORDER BY month_start\r\n    ) AS visit_count_change\r\nFROM monthly_counts\r\nORDER BY diagnosis_code, diagnosis_id, month_start",
+      "Arguments": [
+        1,
+        "2030-01-01T00:00:00+03:00",
+        "2030-04-01T00:00:00+03:00"
+      ]
+    },
+    {
+      "Name": "insert-100-appointments",
+      "MedianMS": 23.541,
+      "SharedHit": 2842,
+      "SharedRead": 0,
+      "Rows": 100,
+      "Scans": "Function Scan",
+      "ResultSHA256": "",
+      "SQL": "INSERT INTO appointment (patient_id, doctor_id, scheduled_at, duration_minutes, complaint)\n        SELECT $1, $2, $3::timestamptz + slot * interval '30 minutes',\n               30, 'Stage09 write measurement'\n        FROM generate_series(0, 99) AS slot RETURNING appointment_id",
+      "Arguments": [
+        1,
+        1,
+        "2034-08-01T14:00:00+03:00"
+      ]
+    }
+  ]
+}

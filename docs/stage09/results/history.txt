@@ -1,0 +1,17 @@
+=== RUN   TestHistoryUpgradePreservesLab2
+appointment: сохранено строк 60
+appointment_diagnosis: сохранено строк 40
+diagnosis: сохранено строк 5
+doctor: сохранено строк 8
+patient: сохранено строк 40
+prescription: сохранено строк 20
+specialty: сохранено строк 3
+Обновление зафиксировано. Все исходные значения, ключи и связи сохранены; заключения не выдумывались.
+    history_test.go:72: 176 original rows preserved, missing conclusions remain absent, new IDs and booking work, second upgrade rejected
+--- PASS: TestHistoryUpgradePreservesLab2 (0.18s)
+=== RUN   TestHistoryConflictRollsBackSchema
+    history_test.go:85: expected migration error: 000002_prevent_appointment_overlap.up.sql: pq: could not create exclusion constraint "appointment_doctor_no_overlap" (23P01)
+    history_test.go:97: conflicting history rejected; all 61 visits and the seven-table schema retained
+--- PASS: TestHistoryConflictRollsBackSchema (0.07s)
+PASS
+ok  	github.com/AVPodg/MEDICA/api/cmd/history	0.260s
