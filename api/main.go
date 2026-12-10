@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/AVPodg/MEDICA/api/internal/directory"
@@ -41,6 +42,16 @@ func main() {
 	store := directory.NewPostgresStore(database)
 	directory.Register(mux, store)
 	directory.RegisterAppointments(mux, store)
+	directory.RegisterClinical(mux, store)
+	reportsDirectory := os.Getenv("MEDICA_REPORTS_DIR")
+	if reportsDirectory == "" {
+		reportsDirectory = "../db/reports"
+	}
+	reports, err := directory.NewPostgresReports(database, os.DirFS(reportsDirectory))
+	if err != nil {
+		log.Fatal(err)
+	}
+	directory.RegisterReports(mux, reports)
 	server := &http.Server{
 		Addr:              ":8000",
 		Handler:           mux,

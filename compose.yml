@@ -48,7 +48,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    volumes:
+      - ./db/reports:/reports:ro
     environment:
+      MEDICA_REPORTS_DIR: /reports
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
       PGDATABASE: ${DB_NAME-medica}
