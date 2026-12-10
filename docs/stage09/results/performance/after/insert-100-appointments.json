@@ -1,0 +1,532 @@
+[
+  [
+    {
+      "Plan": {
+        "Node Type": "ModifyTable",
+        "Operation": "Insert",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Relation Name": "appointment",
+        "Alias": "appointment",
+        "Startup Cost": 0.00,
+        "Total Cost": 2.00,
+        "Plan Rows": 100,
+        "Plan Width": 100,
+        "Actual Startup Time": 0.269,
+        "Actual Total Time": 17.405,
+        "Actual Rows": 100,
+        "Actual Loops": 1,
+        "Shared Hit Blocks": 2838,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 3,
+        "Shared Written Blocks": 1,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0,
+        "Plans": [
+          {
+            "Node Type": "Function Scan",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Function Name": "generate_series",
+            "Alias": "slot",
+            "Startup Cost": 0.00,
+            "Total Cost": 2.00,
+            "Plan Rows": 100,
+            "Plan Width": 100,
+            "Actual Startup Time": 0.009,
+            "Actual Total Time": 0.136,
+            "Actual Rows": 100,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 100,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        ]
+      },
+      "Planning": {
+        "Shared Hit Blocks": 0,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.026,
+      "Triggers": [
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29295",
+          "Constraint Name": "appointment_patient_fk",
+          "Relation": "appointment",
+          "Time": 0.838,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29300",
+          "Constraint Name": "appointment_doctor_fk",
+          "Relation": "appointment",
+          "Time": 0.545,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_audit_change",
+          "Relation": "appointment",
+          "Time": 3.761,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_doctor_active",
+          "Relation": "appointment",
+          "Time": 0.908,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_status_transition",
+          "Relation": "appointment",
+          "Time": 0.106,
+          "Calls": 100
+        }
+      ],
+      "Execution Time": 22.603
+    }
+  ],
+  [
+    {
+      "Plan": {
+        "Node Type": "ModifyTable",
+        "Operation": "Insert",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Relation Name": "appointment",
+        "Alias": "appointment",
+        "Startup Cost": 0.00,
+        "Total Cost": 2.00,
+        "Plan Rows": 100,
+        "Plan Width": 100,
+        "Actual Startup Time": 0.260,
+        "Actual Total Time": 20.145,
+        "Actual Rows": 100,
+        "Actual Loops": 1,
+        "Shared Hit Blocks": 2839,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 4,
+        "Shared Written Blocks": 1,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0,
+        "Plans": [
+          {
+            "Node Type": "Function Scan",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Function Name": "generate_series",
+            "Alias": "slot",
+            "Startup Cost": 0.00,
+            "Total Cost": 2.00,
+            "Plan Rows": 100,
+            "Plan Width": 100,
+            "Actual Startup Time": 0.009,
+            "Actual Total Time": 0.153,
+            "Actual Rows": 100,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 100,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        ]
+      },
+      "Planning": {
+        "Shared Hit Blocks": 0,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.024,
+      "Triggers": [
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29295",
+          "Constraint Name": "appointment_patient_fk",
+          "Relation": "appointment",
+          "Time": 1.024,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29300",
+          "Constraint Name": "appointment_doctor_fk",
+          "Relation": "appointment",
+          "Time": 0.653,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_audit_change",
+          "Relation": "appointment",
+          "Time": 4.497,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_doctor_active",
+          "Relation": "appointment",
+          "Time": 1.158,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_status_transition",
+          "Relation": "appointment",
+          "Time": 0.217,
+          "Calls": 100
+        }
+      ],
+      "Execution Time": 26.384
+    }
+  ],
+  [
+    {
+      "Plan": {
+        "Node Type": "ModifyTable",
+        "Operation": "Insert",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Relation Name": "appointment",
+        "Alias": "appointment",
+        "Startup Cost": 0.00,
+        "Total Cost": 2.00,
+        "Plan Rows": 100,
+        "Plan Width": 100,
+        "Actual Startup Time": 0.235,
+        "Actual Total Time": 17.062,
+        "Actual Rows": 100,
+        "Actual Loops": 1,
+        "Shared Hit Blocks": 2836,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 2,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0,
+        "Plans": [
+          {
+            "Node Type": "Function Scan",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Function Name": "generate_series",
+            "Alias": "slot",
+            "Startup Cost": 0.00,
+            "Total Cost": 2.00,
+            "Plan Rows": 100,
+            "Plan Width": 100,
+            "Actual Startup Time": 0.008,
+            "Actual Total Time": 0.130,
+            "Actual Rows": 100,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 100,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        ]
+      },
+      "Planning": {
+        "Shared Hit Blocks": 0,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.029,
+      "Triggers": [
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29295",
+          "Constraint Name": "appointment_patient_fk",
+          "Relation": "appointment",
+          "Time": 0.865,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29300",
+          "Constraint Name": "appointment_doctor_fk",
+          "Relation": "appointment",
+          "Time": 0.549,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_audit_change",
+          "Relation": "appointment",
+          "Time": 3.593,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_doctor_active",
+          "Relation": "appointment",
+          "Time": 0.932,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_status_transition",
+          "Relation": "appointment",
+          "Time": 0.109,
+          "Calls": 100
+        }
+      ],
+      "Execution Time": 22.121
+    }
+  ],
+  [
+    {
+      "Plan": {
+        "Node Type": "ModifyTable",
+        "Operation": "Insert",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Relation Name": "appointment",
+        "Alias": "appointment",
+        "Startup Cost": 0.00,
+        "Total Cost": 2.00,
+        "Plan Rows": 100,
+        "Plan Width": 100,
+        "Actual Startup Time": 0.270,
+        "Actual Total Time": 18.755,
+        "Actual Rows": 100,
+        "Actual Loops": 1,
+        "Shared Hit Blocks": 2845,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 7,
+        "Shared Written Blocks": 2,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0,
+        "Plans": [
+          {
+            "Node Type": "Function Scan",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Function Name": "generate_series",
+            "Alias": "slot",
+            "Startup Cost": 0.00,
+            "Total Cost": 2.00,
+            "Plan Rows": 100,
+            "Plan Width": 100,
+            "Actual Startup Time": 0.009,
+            "Actual Total Time": 0.140,
+            "Actual Rows": 100,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 100,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        ]
+      },
+      "Planning": {
+        "Shared Hit Blocks": 0,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.026,
+      "Triggers": [
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29295",
+          "Constraint Name": "appointment_patient_fk",
+          "Relation": "appointment",
+          "Time": 0.830,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29300",
+          "Constraint Name": "appointment_doctor_fk",
+          "Relation": "appointment",
+          "Time": 0.540,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_audit_change",
+          "Relation": "appointment",
+          "Time": 3.495,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_doctor_active",
+          "Relation": "appointment",
+          "Time": 1.136,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_status_transition",
+          "Relation": "appointment",
+          "Time": 0.124,
+          "Calls": 100
+        }
+      ],
+      "Execution Time": 23.672
+    }
+  ],
+  [
+    {
+      "Plan": {
+        "Node Type": "ModifyTable",
+        "Operation": "Insert",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Relation Name": "appointment",
+        "Alias": "appointment",
+        "Startup Cost": 0.00,
+        "Total Cost": 2.00,
+        "Plan Rows": 100,
+        "Plan Width": 100,
+        "Actual Startup Time": 0.281,
+        "Actual Total Time": 17.868,
+        "Actual Rows": 100,
+        "Actual Loops": 1,
+        "Shared Hit Blocks": 2842,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 5,
+        "Shared Written Blocks": 3,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0,
+        "Plans": [
+          {
+            "Node Type": "Function Scan",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Function Name": "generate_series",
+            "Alias": "slot",
+            "Startup Cost": 0.00,
+            "Total Cost": 2.00,
+            "Plan Rows": 100,
+            "Plan Width": 100,
+            "Actual Startup Time": 0.009,
+            "Actual Total Time": 0.130,
+            "Actual Rows": 100,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 100,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        ]
+      },
+      "Planning": {
+        "Shared Hit Blocks": 0,
+        "Shared Read Blocks": 0,
+        "Shared Dirtied Blocks": 0,
+        "Shared Written Blocks": 0,
+        "Local Hit Blocks": 0,
+        "Local Read Blocks": 0,
+        "Local Dirtied Blocks": 0,
+        "Local Written Blocks": 0,
+        "Temp Read Blocks": 0,
+        "Temp Written Blocks": 0
+      },
+      "Planning Time": 0.024,
+      "Triggers": [
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29295",
+          "Constraint Name": "appointment_patient_fk",
+          "Relation": "appointment",
+          "Time": 0.869,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "RI_ConstraintTrigger_c_29300",
+          "Constraint Name": "appointment_doctor_fk",
+          "Relation": "appointment",
+          "Time": 0.670,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_audit_change",
+          "Relation": "appointment",
+          "Time": 4.084,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_doctor_active",
+          "Relation": "appointment",
+          "Time": 1.010,
+          "Calls": 100
+        },
+        {
+          "Trigger Name": "appointment_check_status_transition",
+          "Relation": "appointment",
+          "Time": 0.115,
+          "Calls": 100
+        }
+      ],
+      "Execution Time": 23.541
+    }
+  ]
+]
