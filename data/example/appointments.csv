@@ -1,0 +1,3 @@
+key,patient_key,doctor_key,scheduled_at,duration_minutes,status,complaint,diagnosis_key,conclusion
+A1,P1,DR1,2030-01-07T08:00:00+03:00,30,completed,Тестовая жалоба,D1,Тестовое заключение
+A2,P1,DR1,2030-01-07T08:30:00+03:00,10,cancelled,Тестовая жалоба,,

@@ -43,6 +43,25 @@ services:
     volumes:
       - ./migrations:/migrations:ro
 
+  data:
+    profiles: ["tools"]
+    build:
+      context: ./api
+      target: data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./data:/data
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${DB_NAME-medica}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      PGCONNECT_TIMEOUT: "5"
+
   api:
     build: ./api
     depends_on:
