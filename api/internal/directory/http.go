@@ -63,10 +63,21 @@ func Register(mux *http.ServeMux, store Store) {
 	mux.HandleFunc("DELETE /diagnoses/{id}", withRequest(handler.deleteDiagnosis))
 }
 
+func ProtectWrites(next http.Handler) http.Handler {
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		writeJSON(response, http.StatusForbidden, errorResponse{
+			Code:    "cross_origin",
+			Message: "Изменять данные можно только со страницы приложения.",
+		})
+	}))
+	return protection.Handler(next)
+}
+
 func withRequest(next http.HandlerFunc) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		query, err := url.ParseQuery(request.URL.RawQuery)
-		if err != nil {
+		if err != nil || query.Has("") {
 			writeValidationError(response, "query")
 			return
 		}
@@ -185,6 +196,9 @@ func decodeObject(data []byte, input any, allowedFields []string) string {
 		return "body"
 	}
 	for name, value := range fields {
+		if name == "" {
+			return "body"
+		}
 		if !slices.Contains(allowedFields, name) || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			return name
 		}

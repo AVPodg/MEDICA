@@ -1,10 +1,11 @@
 package dataset
 
 import (
-	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/AVPodg/MEDICA/api/internal/validation"
 )
 
 func required(source Source, field, value string, maximum int) error {
@@ -147,8 +148,8 @@ func (batch *Batch) Validate() error {
 		if err := required(item.Source, "dose_unit", item.Unit, 0); err != nil {
 			return err
 		}
-		if math.IsNaN(item.Dose) || math.IsInf(item.Dose, 0) || item.Dose < 0.01 || item.Dose > 999999.99 {
-			return item.Error("single_dose", "допустима положительная доза от 0.01 до 999999.99")
+		if !validation.ValidDose(item.Dose) {
+			return item.Error("single_dose", "нужно число от 0.01 до 999999.99 с точностью до сотых")
 		}
 		if item.TimesPerDay < 1 || item.TimesPerDay > 12 {
 			return item.Error("times_per_day", "допустимы значения от 1 до 12")

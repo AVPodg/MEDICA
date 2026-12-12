@@ -54,7 +54,10 @@ func main() {
 	directory.RegisterReports(mux, reports)
 	server := &http.Server{
 		Addr:              ":8000",
-		Handler:           mux,
+		Handler:           directory.ProtectWrites(mux),
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Fatal(server.ListenAndServe())

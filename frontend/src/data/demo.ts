@@ -82,7 +82,8 @@ function validateResult(clinic: ClinicData, result: ClinicalResult) {
   }
   for (const prescription of result.prescriptions) {
     const valid = prescription.medication.trim() && prescription.unit.trim() &&
-      Number.isFinite(prescription.dose) && prescription.dose > 0 &&
+      prescription.dose >= 0.01 && prescription.dose <= 999999.99 &&
+      Math.round(prescription.dose * 100) / 100 === prescription.dose &&
       Number.isInteger(prescription.timesPerDay) && prescription.timesPerDay >= 1 && prescription.timesPerDay <= 12 &&
       Number.isInteger(prescription.days) && prescription.days >= 1 && prescription.days <= 365
     if (!valid) invalid('Проверьте препарат, дозу, кратность и длительность назначения.')

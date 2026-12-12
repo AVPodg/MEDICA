@@ -67,6 +67,10 @@ func (store *PostgresStore) RegisterAndBook(ctx context.Context, input Registrat
 	return result, bookingError(err)
 }
 
+func requireAppointment(ctx context.Context, transaction *sql.Tx, id int64) error {
+	return requireRecord(ctx, transaction, "SELECT EXISTS (SELECT FROM appointment WHERE appointment_id = $1)", id)
+}
+
 func readAppointment(ctx context.Context, transaction *sql.Tx, id int64) (Appointment, error) {
 	const query = `
   SELECT appointment_id, patient_id, doctor_id, scheduled_at,
@@ -77,8 +81,9 @@ func readAppointment(ctx context.Context, transaction *sql.Tx, id int64) (Appoin
 	if err != nil {
 		return Appointment{}, err
 	}
-	appointment.Result, err = readClinicalResult(ctx, transaction, id)
-	return appointment, err
+	items := []Appointment{appointment}
+	err = loadClinicalResults(ctx, transaction, items)
+	return items[0], err
 }
 
 func (store *PostgresStore) Reschedule(ctx context.Context, id int64, input RescheduleRequest) (Appointment, error) {
@@ -87,7 +92,7 @@ func (store *PostgresStore) Reschedule(ctx context.Context, id int64, input Resc
 		return Appointment{}, err
 	}
 	defer transaction.Rollback()
-	if _, err := readAppointment(ctx, transaction, id); err != nil {
+	if err := requireAppointment(ctx, transaction, id); err != nil {
 		return Appointment{}, err
 	}
 	const query = `SELECT reschedule($1, $2, $3)`
@@ -113,7 +118,7 @@ func (store *PostgresStore) Cancel(ctx context.Context, id int64) (Appointment, 
 		return Appointment{}, err
 	}
 	defer transaction.Rollback()
-	if _, err := readAppointment(ctx, transaction, id); err != nil {
+	if err := requireAppointment(ctx, transaction, id); err != nil {
 		return Appointment{}, err
 	}
 	const query = `SELECT cancel($1)`
