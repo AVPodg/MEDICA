@@ -33,6 +33,12 @@ export function DirectoryPage({ data, patientsOnly, canEdit, onChanged, onPatien
     const name = (row: RecordRow) => 'fullName' in row ? row.fullName : row.name
     return (ascending ? 1 : -1) * (name(left).localeCompare(name(right), 'ru') || left.id - right.id)
   })
+  function resetFilters() {
+    setQuery('')
+    setSpecialtyId(0)
+    setActivity('')
+  }
+
   const identity = (name: string) => <div className="identity"><Avatar name={name} /><strong>{name}</strong></div>
   const columns = directory === 'patients' ? ['Пациент', 'Медкарта', 'Дата рождения', 'Телефон'] :
     directory === 'doctors' ? ['Врач', 'Специальность', 'Лицензия', 'Статус'] :
@@ -54,8 +60,9 @@ export function DirectoryPage({ data, patientsOnly, canEdit, onChanged, onPatien
     <section className="panel">
       {!patientsOnly && <div className="tabs" aria-label="Справочники">
         {catalogTabs.map(item => <button key={item} className={tab === item ? 'active' : ''} aria-pressed={tab === item} onClick={() => {
-          setTab(item); setQuery(''); setSpecialtyId(0); setActivity('')
-        }}>{names[item]}</button>)}
+          setTab(item)
+          resetFilters()
+        }}>{names[item]} <span>{data[item].length}</span></button>)}
       </div>}
       <div className="filter-grid">
         <Field label="Поиск"><div className="input-icon"><Search size={16} /><input type="search" placeholder={patientsOnly ? 'ФИО или номер карты' : 'Введите название, ФИО или код'} value={query} onChange={event => setQuery(event.target.value)} /></div></Field>
@@ -69,12 +76,16 @@ export function DirectoryPage({ data, patientsOnly, canEdit, onChanged, onPatien
           </select></Field>
         </>}
       </div>
+      <div className="directory-summary">
+        <span aria-live="polite">Найдено записей <strong>{tableRows.length}</strong> из {data[directory].length}</span>
+        {(query || specialtyId !== 0 || activity) && <Button variant="secondary" onClick={resetFilters}>Сбросить фильтры</Button>}
+      </div>
       <DataTable key={[directory, query, specialtyId, activity].join('/')} columns={[
         ...columns.map((label, index) => index === 0 ? { label, sort: () => setAscending(!ascending), direction: ascending ? 'ascending' as const : 'descending' as const } : { label }),
         { label: 'Действия', align: 'right' },
       ]} rows={tableRows.map(row => ({ key: row.id, cells: [...rowCells(row),
         <div className="row-actions">
-          {directory === 'patients' && <Button variant="ghost" className="icon-btn" aria-label="Открыть карту" onClick={() => onPatient(row.id)}><ArrowUpRight size={17} /></Button>}
+          {directory === 'patients' && <Button variant="ghost" className="open-card" aria-label="Открыть карту" onClick={() => onPatient(row.id)}>Карта<ArrowUpRight size={17} /></Button>}
           {canEdit && <><Button variant="ghost" className="icon-btn" aria-label="Редактировать" onClick={() => setEditing({ row })}><Pencil size={16} /></Button>
             <Button variant="ghost" className="icon-btn" aria-label="Удалить" onClick={() => setRemoving(row)}><Trash2 size={16} /></Button></>}
         </div>,
@@ -86,7 +97,7 @@ export function DirectoryPage({ data, patientsOnly, canEdit, onChanged, onPatien
         await gateway.remove(directory, removing.id)
         setRemoving(undefined)
         await onChanged('Запись удалена')
-      }}><p className="confirmation">{'fullName' in removing ? removing.fullName : removing.name} будет удалена из справочника.</p></ActionForm>
+      }}><p className="confirmation">Удалить запись «{'fullName' in removing ? removing.fullName : removing.name}»?</p></ActionForm>
     </Dialog>}
   </div>
 }
