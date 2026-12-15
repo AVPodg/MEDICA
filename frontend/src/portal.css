@@ -188,3 +188,16 @@
   .date-strip svg { width: 18px; }
   .booking-fields .segmented .button { font-size: 12px; padding-inline: 8px; }
 }
+.directory-summary, .period-options { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.directory-summary { padding: 0 clamp(16px, 2vw, 26px) 16px; justify-content: space-between; font-size: 14px; color: var(--muted); }
+.directory-summary strong { color: var(--ink); }
+.tabs button { display: flex; align-items: center; gap: 8px; }
+.tabs button span { font-size: 12px; background: #edf5f5; padding: 3px 8px; border-radius: 12px; }
+.tabs .active span { background: #d7f4f1; }
+.open-card, .period-options .button, .directory-summary .button { min-height: 34px; padding: 6px 11px; font-size: 13px; }
+.open-card { color: var(--blue-dark); }
+.compact-header { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .period-options { gap: 4px; }
+  .period-options .button { font-size: 12px; }
+}

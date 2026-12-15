@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
 import type { Appointment, ClinicData, Status } from '../data/model'
-import { byId, statuses } from '../data/model'
+import { statuses } from '../data/model'
 import { currentDay, dateKey, dateLabel, shiftDay } from '../data/dates'
 import { AgendaTable } from '../components/agenda'
 import { Button, Field, Heading } from '../components/ui'
@@ -16,24 +16,44 @@ export function Appointments({ data, day, onDay, clinical, canBook, onBook, onOp
   const [search, setSearch] = useState('')
   const [ascending, setAscending] = useState(true)
   const end = shiftDay(day, period === 'week' ? 6 : 0)
-  const visits = data.appointments.filter(visit => {
+  const query = search.trim().toLocaleLowerCase('ru')
+  const patientIds = new Set(data.patients.filter(patient =>
+    (patient.fullName + ' ' + patient.recordNumber).toLocaleLowerCase('ru').includes(query)
+  ).map(patient => patient.id))
+  const matching = data.appointments.filter(visit =>
+    (!doctor || visit.doctorId === doctor) && (!status || visit.status === status) &&
+    (!query || patientIds.has(visit.patientId))
+  )
+  const visits = matching.filter(visit => {
     const visitDay = dateKey(visit.scheduledAt)
-    const patient = byId(data.patients, visit.patientId)
-    const searchText = (patient?.fullName ?? '') + ' ' + (patient?.recordNumber ?? '')
-    return visitDay >= day && visitDay <= end && (!doctor || visit.doctorId === doctor) && (!status || visit.status === status) &&
-      searchText.toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru'))
+    return visitDay >= day && visitDay <= end
   }).sort((left, right) => (ascending ? 1 : -1) * (Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt) || left.id - right.id))
   const step = period === 'week' ? 7 : 1
-  const distanceFromDay = (visit: Appointment) =>
-    Math.abs(Date.parse(visit.scheduledAt) - Date.parse(day))
-  const nearest = [...data.appointments]
-    .filter(visit => !clinical || visit.status === 'scheduled')
-    .sort((left, right) => distanceFromDay(left) - distanceFromDay(right))[0]
+  const start = Date.parse(day + 'T00:00:00+03:00')
+  let nearest: Appointment | undefined
+  if (!visits.length) {
+    let shortest = Infinity
+    for (const visit of matching) {
+      const distance = Math.abs(Date.parse(visit.scheduledAt) - start)
+      if (distance < shortest) {
+        nearest = visit
+        shortest = distance
+      }
+    }
+  }
+
+  function resetFilters() {
+    setDoctor(0)
+    setStatus(clinical ? 'scheduled' : '')
+    setSearch('')
+  }
+
+  const nearestDay = nearest && dateKey(nearest.scheduledAt)
 
   return <div className="stack">
     <Heading title={clinical ? 'Приём врача' : 'Расписание'} description={clinical
       ? 'Выберите приём, чтобы открыть историю и оформить результаты.'
-      : 'Найдите запись, перенесите её или запишите пациента на приём.'}
+      : canBook ? 'Найдите запись, перенесите её или запишите пациента на приём.' : 'Просмотр расписания по врачам, пациентам и статусам.'}
       action={canBook && <Button onClick={onBook}><Plus size={18} />Записать пациента</Button>} />
     <section className="panel">
       <div className="schedule-tools">
@@ -59,15 +79,13 @@ export function Appointments({ data, day, onDay, clinical, canBook, onBook, onOp
           {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></Field>
       </div>
-      <header className="panel-header compact-header"><div><h2>{period === 'day' ? dateLabel(day) : dateLabel(day, { day: 'numeric', month: 'long' }) + ' — ' + dateLabel(end)}</h2><p>Записей в выборке: {visits.length} · МСК</p></div></header>
-      {!visits.length && nearest && dateKey(nearest.scheduledAt) !== day && <div className="panel-header">
-        <Button variant="secondary" onClick={() => {
-          setDoctor(0)
-          setStatus(clinical ? 'scheduled' : '')
-          setSearch('')
-          onDay(dateKey(nearest.scheduledAt))
-        }}>
-          К ближайшему приёму · {dateLabel(dateKey(nearest.scheduledAt))}
+      <header className="panel-header compact-header"><div><h2>{period === 'day' ? dateLabel(day) : dateLabel(day, { day: 'numeric', month: 'long' }) + ' — ' + dateLabel(end)}</h2><p>Записей в выборке: {visits.length} · МСК</p></div>
+        {(doctor !== 0 || search || status !== (clinical ? 'scheduled' : '')) &&
+          <Button variant="secondary" onClick={resetFilters}>Сбросить фильтры</Button>}
+      </header>
+      {nearestDay && <div className="panel-header">
+        <Button variant="secondary" onClick={() => onDay(nearestDay)}>
+          К ближайшему приёму · {dateLabel(nearestDay)}
         </Button>
       </div>}
       <AgendaTable key={[day, period, search, doctor, status].join('/')} visits={visits} data={data} onOpen={onOpen} showDate={period === 'week'}
