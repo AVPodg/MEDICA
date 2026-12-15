@@ -19,8 +19,8 @@ export function AppointmentDetails({ visit, data, role, onClose, onPatient, onRe
         </div></div>
         <Badge status={visit.status} />
       </div>
-      {visit.complaint && <section className="info-box"><h3>Причина обращения</h3><p>{visit.complaint}</p></section>}
-      {visit.status === 'completed' && <section className="info-box">
+      {role !== 'analyst' && visit.complaint && <section className="info-box"><h3>Причина обращения</h3><p>{visit.complaint}</p></section>}
+      {role === 'doctor' && visit.status === 'completed' && <section className="info-box">
         <h3>Заключение</h3><p className="preserve-lines">{visit.result?.conclusion ?? 'Заключение отсутствует'}</p>
         {!!visit.result?.diagnoses.length && <>
           <h3>Диагнозы</h3>

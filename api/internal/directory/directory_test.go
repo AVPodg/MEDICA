@@ -151,6 +151,8 @@ func checkDirectoryContract(t *testing.T, store Store) {
 		{"PATCH", "/patients/1", `{}`}, {"PATCH", "/patients/1", `{"id":2}`},
 		{"PATCH", "/patients/1", `{"fullName":null}`}, {"PATCH", "/patients/1", `{"fullName":"  "}`},
 		{"PATCH", "/patients/1", `{"birthDate":"2030-02-30"}`}, {"PATCH", "/patients/1", `{} {}`},
+		{"GET", "/patients?=unknown", ""},
+		{"PATCH", "/patients/1", `{"":"extra","fullName":"Changed"}`},
 		{"GET", "/patients?sort=unknown", ""}, {"GET", "/patients?limit=101", ""},
 		{"GET", "/patients?offset=-1", ""}, {"GET", "/patients?extra=1", ""},
 	} {

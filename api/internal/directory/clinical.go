@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
+
+	"github.com/AVPodg/MEDICA/api/internal/validation"
 )
 
 type ClinicalStore interface {
@@ -56,7 +57,7 @@ func (input CloseVisitRequest) validate() string {
 		if !validRequiredText(prescription.Medication, 0) {
 			return field + ".medication"
 		}
-		if math.IsNaN(prescription.Dose) || math.IsInf(prescription.Dose, 0) || prescription.Dose < 0.01 || prescription.Dose > 999999.99 {
+		if !validation.ValidDose(prescription.Dose) {
 			return field + ".dose"
 		}
 		if !validRequiredText(prescription.Unit, 0) {

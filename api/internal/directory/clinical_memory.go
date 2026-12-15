@@ -3,7 +3,6 @@ package directory
 import (
 	"cmp"
 	"context"
-	"math"
 	"sort"
 	"strings"
 	"time"
@@ -51,9 +50,6 @@ func (store *MemoryStore) CloseVisit(_ context.Context, id int64, input CloseVis
 	}
 	result := &ClinicalResult{Conclusion: &input.Conclusion, Diagnoses: append([]VisitDiagnosis{}, input.Diagnoses...), Prescriptions: append([]Prescription{}, input.Prescriptions...)}
 	sort.Slice(result.Diagnoses, func(i, j int) bool { return result.Diagnoses[i].DiagnosisID < result.Diagnoses[j].DiagnosisID })
-	for index := range result.Prescriptions {
-		result.Prescriptions[index].Dose = math.Round(result.Prescriptions[index].Dose*100) / 100
-	}
 	appointment.Status = "completed"
 	appointment.Result = result
 	store.appointments[id] = appointment

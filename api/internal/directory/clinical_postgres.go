@@ -41,58 +41,6 @@ func scanAppointment(row rowScanner) (Appointment, error) {
 	return appointment, databaseError(err, false)
 }
 
-func readClinicalResult(ctx context.Context, transaction *sql.Tx, id int64) (*ClinicalResult, error) {
-	result := &ClinicalResult{Diagnoses: []VisitDiagnosis{}, Prescriptions: []Prescription{}}
-	var conclusion string
-	err := transaction.QueryRowContext(ctx, "SELECT conclusion_text FROM medical_conclusion WHERE appointment_id = $1", id).Scan(&conclusion)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-	if err == nil {
-		result.Conclusion = &conclusion
-	}
-	rows, err := transaction.QueryContext(ctx, `
-  SELECT diagnosis_id, is_primary, COALESCE(notes, '')
-  FROM appointment_diagnosis WHERE appointment_id = $1 ORDER BY diagnosis_id`, id)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var diagnosis VisitDiagnosis
-		if err := rows.Scan(&diagnosis.DiagnosisID, &diagnosis.Primary, &diagnosis.Note); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		result.Diagnoses = append(result.Diagnoses, diagnosis)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return nil, err
-	}
-	rows, err = transaction.QueryContext(ctx, `
-  SELECT medication_name, single_dose, dose_unit, times_per_day, duration_days, COALESCE(instructions, '')
-  FROM prescription WHERE appointment_id = $1 ORDER BY prescription_id`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var prescription Prescription
-		if err := rows.Scan(&prescription.Medication, &prescription.Dose, &prescription.Unit, &prescription.TimesPerDay, &prescription.Days, &prescription.Instructions); err != nil {
-			return nil, err
-		}
-		result.Prescriptions = append(result.Prescriptions, prescription)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if result.Conclusion == nil && len(result.Diagnoses) == 0 && len(result.Prescriptions) == 0 {
-		return nil, nil
-	}
-	return result, nil
-}
-
 func (store *PostgresStore) GetAppointment(ctx context.Context, id int64) (Appointment, error) {
 	transaction, err := store.database.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
@@ -150,7 +98,7 @@ func (store *PostgresStore) CloseVisit(ctx context.Context, id int64, input Clos
 		return Appointment{}, err
 	}
 	defer transaction.Rollback()
-	if _, err := readAppointment(ctx, transaction, id); err != nil {
+	if err := requireAppointment(ctx, transaction, id); err != nil {
 		return Appointment{}, err
 	}
 	const query = `SELECT close_visit($1, $2, $3::jsonb, $4::jsonb)`
@@ -233,11 +181,8 @@ func (store *PostgresStore) ListAppointments(ctx context.Context, options Appoin
 	if err != nil {
 		return page, err
 	}
-	for index := range page.Items {
-		page.Items[index].Result, err = readClinicalResult(ctx, transaction, page.Items[index].ID)
-		if err != nil {
-			return page, err
-		}
+	if err := loadClinicalResults(ctx, transaction, page.Items); err != nil {
+		return page, err
 	}
 	return page, transaction.Commit()
 }

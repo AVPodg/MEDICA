@@ -16,8 +16,7 @@ const icons = {
   'frequent-diagnoses': Activity, 'prescriptions': Pill,
 }
 
-const today = currentDay()
-function defaultPeriod(id: ReportId) {
+function defaultPeriod(id: ReportId, today: string) {
   const [year, month] = today.split('-').map(Number)
   const from = id === 'monthly-diagnoses'
     ? new Date(Date.UTC(year, month - 3, 1)).toISOString().slice(0, 10)
@@ -54,7 +53,8 @@ function ReportWorkspace({ reportId, data }: { reportId: ReportId; data: ClinicD
   const [filters, setFilters] = useState<ReportFilters>({})
   const [offset, setOffset] = useState(0)
   const report = reportCatalog[reportId]
-  const { from, to } = defaultPeriod(reportId)
+  const today = currentDay()
+  const { from, to } = defaultPeriod(reportId, today)
   const has = (filter: keyof ReportFilters) => report.filters.includes(filter)
 
   async function loadReport(filters: ReportFilters, offset: number) {
@@ -148,7 +148,7 @@ function DiagnosisChart({ result }: { result: ReportResult }) {
   const entries = result.rows.filter(row => row[1] === code).map(row => ({ month: String(row[0]), count: Number(row[3]) }))
   const maximum = Math.max(1, ...entries.map(entry => entry.count))
   return <div className="report-chart">
-    <Field label="Диагноз на графике"><select value={code} onChange={event => setCode(event.target.value)}>{codes.map(item => <option key={item}>{item}</option>)}</select></Field>
+    <Field label="Диагноз на графике текущей страницы"><select value={code} onChange={event => setCode(event.target.value)}>{codes.map(item => <option key={item}>{item}</option>)}</select></Field>
     <div className="bar-chart" aria-label={'Визиты по месяцам · ' + code}>
       {entries.map(entry => <div key={entry.month} className="chart-column">
         <strong>{entry.count}</strong>

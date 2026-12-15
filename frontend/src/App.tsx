@@ -60,8 +60,11 @@ export default function App() {
     try {
       setData(await gateway.load())
       setLoaded(true)
+      return true
     } catch (reason) {
+      setLoaded(false)
       setError(errorMessage(reason))
+      return false
     }
   }, [])
 
@@ -96,9 +99,15 @@ export default function App() {
     goTo(next === 'analyst' ? 'reports' : next === 'doctor' ? 'clinical' : 'overview')
   }
 
-  async function onChanged(message: string) {
-    await reload()
+  async function onChanged(message: string, appointmentId?: number) {
+    const refreshed = await reload()
+    if (!refreshed) {
+      setModal(undefined)
+      setError('Изменения сохранены. Не удалось обновить список. Повторите загрузку данных.')
+      return
+    }
     setToast(message)
+    if (appointmentId !== undefined) openAppointment(appointmentId)
   }
 
   const closeModal = () => setModal(undefined)
@@ -166,11 +175,11 @@ export default function App() {
     {modal?.type === 'search' && <PatientSearch patients={data.patients} onSelect={openPatient} onClose={closeModal} />}
     {modal?.type === 'booking' && canBook && <BookingDialog data={data} day={day} selectedPatient={modal.patientId} onClose={closeModal}
       onBook={async booking => {
-        await gateway.book(booking)
+        const id = await gateway.book(booking)
         setDay(dateKey(booking.scheduledAt))
         closeModal()
         goTo('schedule')
-        await onChanged('Пациент записан на приём')
+        await onChanged('Пациент записан на приём', id)
       }} />}
     {patient && <PatientDetails patient={patient} data={data} canBook={canBook} onClose={closeModal} onBook={() => openBooking(patient.id)} onOpen={openAppointment} />}
     {visit && modal?.type === 'appointment' && <AppointmentDetails visit={visit} data={data} role={role} onClose={closeModal} onPatient={openPatient}
@@ -179,20 +188,17 @@ export default function App() {
     {visit && modal?.type === 'reschedule' && <RescheduleDialog visit={visit} onClose={() => openAppointment(visit.id)} onSave={async time => {
       await gateway.reschedule(visit.id, time)
       setDay(dateKey(time.scheduledAt))
-      await onChanged('Приём перенесён')
-      openAppointment(visit.id)
+      await onChanged('Приём перенесён', visit.id)
     }} />}
     {visit && modal?.type === 'cancel' && <Dialog title="Отменить приём?" description={fullTime(visit.scheduledAt)} onClose={() => openAppointment(visit.id)}>
       <ActionForm danger action="Подтвердить отмену" onCancel={() => openAppointment(visit.id)} onSubmit={async () => {
         await gateway.cancel(visit.id)
-        await onChanged('Приём отменён')
-        openAppointment(visit.id)
+        await onChanged('Приём отменён', visit.id)
       }}><p className="confirmation">Запись останется в истории, а время освободится для другого пациента.</p></ActionForm>
     </Dialog>}
     {visit && modal?.type === 'complete' && <ClinicalDialog visit={visit} data={data} onClose={() => openAppointment(visit.id)} onSave={async result => {
       await gateway.close(visit.id, result)
-      await onChanged('Результаты приёма сохранены')
-      openAppointment(visit.id)
+      await onChanged('Результаты приёма сохранены', visit.id)
     }} />}
     {toast && <div className="toast" role="status"><CheckCircle2 size={20} />{toast}</div>}
   </div>
