@@ -13,6 +13,13 @@ export const statuses: Record<Status, string> = {
   cancelled: 'Отменён',
 }
 
+export interface Slot {
+  doctorId: number
+  specialtyId: number
+  day: string
+  time?: string
+}
+
 export interface Patient {
   id: number
   fullName: string

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search, Trash2 } from 'lucide-react'
-import type { Appointment, Booking, BookingTime, ClinicData, ClinicalResult, Patient } from '../data/model'
+import type { Appointment, Booking, BookingTime, ClinicData, ClinicalResult, Patient, Slot } from '../data/model'
 import { byId } from '../data/model'
 import { atClinicTime, clockTime, dateKey, fullTime } from '../data/dates'
 import { ActionForm, Button, Dialog, Field, fieldNumber, fieldText } from './ui'
@@ -34,14 +34,14 @@ export const readPatient = (form: FormData) => ({
   birthDate: fieldText(form, 'birthDate'), phone: fieldText(form, 'phone'),
 })
 
-export function BookingDialog({ data, day, selectedPatient, onClose, onBook }: {
-  data: ClinicData; day: string; selectedPatient?: number; onClose: () => void; onBook: (booking: Booking) => Promise<void>
+export function BookingDialog({ data, day, selectedPatient, slot, onClose, onBook }: {
+  data: ClinicData; day: string; selectedPatient?: number; slot?: Slot; onClose: () => void; onBook: (booking: Booking) => Promise<void>
 }) {
   const [patientMode, setPatientMode] = useState<'existing' | 'new'>(data.patients.length ? 'existing' : 'new')
   const [search, setSearch] = useState('')
   const [patientId, setPatientId] = useState(selectedPatient ?? 0)
-  const [specialtyId, setSpecialtyId] = useState(0)
-  const [doctorId, setDoctorId] = useState(0)
+  const [specialtyId, setSpecialtyId] = useState(slot?.specialtyId ?? 0)
+  const [doctorId, setDoctorId] = useState(slot?.doctorId ?? 0)
   const matches = data.patients.filter(patient => patient.id === patientId || (patient.fullName + ' ' + patient.recordNumber)
     .toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru')))
   const doctors = data.doctors.filter(doctor => doctor.active && (!specialtyId || doctor.specialtyId === specialtyId))
@@ -53,37 +53,39 @@ export function BookingDialog({ data, day, selectedPatient, onClose, onBook }: {
         patient: patientMode === 'new' ? { registration: readPatient(form) } : { id: patientId },
       })
     }}>
-      <div className="form-section">
-        <h3>Пациент</h3>
-        <div className="segmented">
-          <Button variant="ghost" className={patientMode === 'existing' ? 'selected' : ''} aria-pressed={patientMode === 'existing'} onClick={() => setPatientMode('existing')}>Найти по карте</Button>
-          <Button variant="ghost" className={patientMode === 'new' ? 'selected' : ''} aria-pressed={patientMode === 'new'} onClick={() => setPatientMode('new')}>Новый пациент</Button>
+      <div className="booking-fields">
+        <div className="form-section">
+          <h3>Пациент</h3>
+          <div className="segmented">
+            <Button variant="ghost" className={patientMode === 'existing' ? 'selected' : ''} aria-pressed={patientMode === 'existing'} onClick={() => setPatientMode('existing')}>Найти по карте</Button>
+            <Button variant="ghost" className={patientMode === 'new' ? 'selected' : ''} aria-pressed={patientMode === 'new'} onClick={() => setPatientMode('new')}>Новый пациент</Button>
+          </div>
+          {patientMode === 'new' ? <PatientFields /> : <div className="form-grid">
+            <Field label="Поиск по номеру карты или ФИО"><div className="input-icon"><Search size={16} /><input value={search} onChange={event => {
+              setSearch(event.target.value)
+              setPatientId(0)
+            }} placeholder="Например, МК-0041" /></div></Field>
+            <Field label="Пациент"><select name="patientId" value={patientId || ''} onChange={event => setPatientId(Number(event.target.value))} required>
+              <option value="">{matches.length ? 'Выберите пациента' : 'Пациенты не найдены'}</option>
+              {matches.map(patient => <option key={patient.id} value={patient.id}>{patient.fullName} · {patient.recordNumber}</option>)}
+            </select></Field>
+          </div>}
         </div>
-        {patientMode === 'new' ? <PatientFields /> : <div className="form-grid">
-          <Field label="Поиск по номеру карты или ФИО"><div className="input-icon"><Search size={16} /><input value={search} onChange={event => {
-            setSearch(event.target.value)
-            setPatientId(0)
-          }} placeholder="Например, МК-0041" /></div></Field>
-          <Field label="Пациент"><select name="patientId" value={patientId || ''} onChange={event => setPatientId(Number(event.target.value))} required>
-            <option value="">{matches.length ? 'Выберите пациента' : 'Пациенты не найдены'}</option>
-            {matches.map(patient => <option key={patient.id} value={patient.id}>{patient.fullName} · {patient.recordNumber}</option>)}
-          </select></Field>
-        </div>}
-      </div>
-      <div className="form-section">
-        <h3>Врач и время</h3>
-        <div className="form-grid">
-          <Field label="Специальность"><select value={specialtyId} onChange={event => { setSpecialtyId(Number(event.target.value)); setDoctorId(0) }}>
-            <option value={0}>Все специальности</option>
-            {data.specialties.map(specialty => <option key={specialty.id} value={specialty.id}>{specialty.name}</option>)}
-          </select></Field>
-          <Field label="Врач"><select value={doctorId || ''} onChange={event => setDoctorId(Number(event.target.value))} required>
-            <option value="">{doctors.length ? 'Выберите врача' : 'Нет активных врачей'}</option>
-            {doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>)}
-          </select></Field>
+        <div className="form-section">
+          <h3>Врач и время</h3>
+          <div className="form-grid">
+            <Field label="Специальность"><select value={specialtyId} onChange={event => { setSpecialtyId(Number(event.target.value)); setDoctorId(0) }}>
+              <option value={0}>Все специальности</option>
+              {data.specialties.map(specialty => <option key={specialty.id} value={specialty.id}>{specialty.name}</option>)}
+            </select></Field>
+            <Field label="Врач"><select value={doctorId || ''} onChange={event => setDoctorId(Number(event.target.value))} required>
+              <option value="">{doctors.length ? 'Выберите врача' : 'Нет активных врачей'}</option>
+              {doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>)}
+            </select></Field>
+          </div>
+          <TimeFields day={slot?.day ?? day} time={slot?.time} />
+          <Field label="Жалоба или причина обращения"><textarea name="complaint" rows={2} placeholder="При необходимости" /></Field>
         </div>
-        <TimeFields day={day} />
-        <Field label="Жалоба или причина обращения"><textarea name="complaint" rows={2} placeholder="При необходимости" /></Field>
       </div>
     </ActionForm>
   </Dialog>

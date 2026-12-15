@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Activity, CalendarDays, ChartNoAxesCombined, ClipboardList, Download, FileClock, FileHeart, ListFilter, Pill, TrendingUp, UserRoundMinus } from 'lucide-react'
 import type { ClinicData, ReportFilters, ReportId, ReportResult } from '../data/model'
 import { errorMessage, reportPageSize } from '../data/model'
-import { atClinicTime, clockTime, currentDay } from '../data/dates'
+import { atClinicTime, clockTime, currentDay, shiftDay } from '../data/dates'
 import { gateway, isDemo } from '../data/gateway'
 import { reportCatalog } from '../data/reports'
 import { presentReport } from '../data/report-response'
@@ -57,6 +57,14 @@ function ReportWorkspace({ reportId, data }: { reportId: ReportId; data: ClinicD
   const { from, to } = defaultPeriod(reportId, today)
   const has = (filter: keyof ReportFilters) => report.filters.includes(filter)
 
+  const [range, setRange] = useState({ from, to })
+
+  function changeRange(from: string, to: string) {
+    setRange({ from, to })
+    setResult(undefined)
+    setError('')
+  }
+
   async function loadReport(filters: ReportFilters, offset: number) {
     setError('')
     setBusy(true)
@@ -99,9 +107,14 @@ function ReportWorkspace({ reportId, data }: { reportId: ReportId; data: ClinicD
   return <section className="panel report-workspace">
     <header className="panel-header"><div><h2>{report.title}</h2><p>{report.description}</p></div><span className="tile-icon tone-blue"><ListFilter size={19} /></span></header>
     <form className="report-form" onSubmit={submit} onChange={() => { setResult(undefined); setError('') }}>
+      {has('from') && has('to') && <div className="period-options">
+        <Button variant="secondary" disabled={busy} onClick={() => changeRange(shiftDay(today, -6), today)}>За 7 дней</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => changeRange(today.slice(0, 7) + '-01', today)}>С начала месяца</Button>
+        <Button variant="ghost" disabled={busy} onClick={() => changeRange(from, to)}>Исходный период</Button>
+      </div>}
       <fieldset disabled={busy} className="report-fields">
-        {has('from') && <Field label={reportId === 'weekly-workload' ? 'Начало диапазона недель' : 'Дата начала'}><input type="date" name="from" defaultValue={from} required /></Field>}
-        {has('to') && <Field label={reportId === 'weekly-workload' ? 'Конец диапазона недель' : 'Дата окончания'}><input type="date" name="to" defaultValue={to} required /></Field>}
+        {has('from') && <Field label={reportId === 'weekly-workload' ? 'Начало диапазона недель' : 'Дата начала'}><input type="date" name="from" value={range.from} onChange={event => changeRange(event.target.value, range.to)} required /></Field>}
+        {has('to') && <Field label={reportId === 'weekly-workload' ? 'Конец диапазона недель' : 'Дата окончания'}><input type="date" name="to" value={range.to} onChange={event => changeRange(range.from, event.target.value)} required /></Field>}
         {has('specialtyId') && <Field label="Специальность"><select name="specialtyId" required defaultValue={data.specialties[0]?.id ?? ''}>
           <option value="">Выберите специальность</option>
           {data.specialties.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}

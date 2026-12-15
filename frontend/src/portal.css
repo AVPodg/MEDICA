@@ -1,0 +1,203 @@
+.portal-head { background: white; border-bottom: 1px solid #dbe6e9; }
+.portal-bar, .main-content { width: min(1520px, 92%); margin: auto; padding-inline: 0; }
+.portal-bar, .portal-brand, .portal-bar nav, .portal-bar nav a, .booking-title, .booking-title button,
+.specialties button, .specialties label, .doctor-line, .calendar-title, .calendar-title label,
+.time-title, .time-title small, .times span { display: flex; align-items: center; gap: 9px; }
+.portal-bar { min-height: 76px; gap: 24px; }
+.portal-brand { font-size: 23px; font-weight: 780; letter-spacing: -.7px; color: #00857d; }
+.portal-brand svg { fill: #00aaa2; color: #00aaa2; transform: rotate(12deg); }
+.portal-bar nav { gap: 26px; align-self: stretch; margin: 0 auto 0 18px; }
+.portal-bar nav a { border-block: 3px solid transparent; height: 100%; font-size: 14px; font-weight: 550; white-space: nowrap; }
+.portal-bar nav a[aria-current], .portal-bar nav a:hover { color: #007c75; border-bottom-color: #00aaa1; }
+.portal-search, .booking button { background: none; border: 0; color: #00796f; padding: 0; }
+.portal-search { display: grid; place-items: center; }
+.role-select { position: relative; }
+.role-select .avatar { background: #d7f4f1; color: #006f68; }
+.role-select select { padding-right: 20px; font-size: 14px; }
+.role-select > svg { position: absolute; right: 0; pointer-events: none; }
+.booking-title, .calendar-title, .time-title { justify-content: space-between; }
+.booking-title { margin: 7px 0 26px; }
+.booking-title h1 { font-size: 32px; font-weight: 660; }
+.booking-title button, .doctor-line button, .calendar-title label { font-size: 14px; font-weight: 550; }
+.booking-title button:hover, .doctor-line button:hover, .calendar-title label:hover { text-decoration: underline; }
+.booking-grid { display: grid; grid-template-columns: 27% minmax(0, 1fr); align-items: stretch; gap: 24px; }
+
+.booking h2 { font-size: 19px; font-weight: 640; letter-spacing: -.4px; }
+.specialties { padding: 26px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+.specialties h2, .specialties label, .specialties p { margin: 0 22px 18px; }
+.specialties label { background: #f3f7f8; padding: 0 13px; color: #6b828e; border-radius: 8px; }
+.specialties label input[type="search"] { font-size: 14px; width: 100%; min-width: 0; padding: 13px 0; border: 0; background: transparent; }
+.specialties button { width: 100%; padding: 18px 22px; color: #274453; font-size: 15px; gap: 14px; overflow-wrap: anywhere; text-align: left; }
+.specialties svg { color: #668693; }
+.specialties button svg:last-child { margin-left: auto; }
+.specialties button:hover, .date-strip button:hover:not(:disabled) { background: #f0faf9; }
+.specialties button[aria-pressed=true] { box-shadow: inset 4px 0 #00a49c; background: #e3f7f4; color: #00786f; font-weight: 620; }
+.specialties button[aria-pressed=true] svg { color: inherit; }
+.timetable { padding: 0 30px 26px; overflow: hidden; }
+.doctor-line { margin: 0 -30px; padding: 22px 30px; gap: 16px; border-bottom: 1px solid var(--edge); }
+.doctor-line span { display: grid; place-items: center; background: #def5f3; color: #00877e; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; }
+.doctor-line div { min-width: 0; }
+.doctor-line select { max-width: 100%; display: block; margin: 4px 0 0 -4px; background: transparent; padding: 0 9px 0 0; font-size: 19px; font-weight: 630; color: var(--ink); border: none; cursor: pointer; }
+.doctor-line button { margin-left: auto; flex-shrink: 0; }
+.calendar-title { flex-wrap: wrap; margin: 25px 0 18px; }
+.calendar-title h2, .date-strip button { text-transform: none; }
+.calendar-title label { position: relative; color: #00796f; }
+.calendar-title label input[type="date"] { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.calendar-title input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.calendar-title label:focus-within { outline: 2px solid teal; }
+.calendar-title h2::first-letter, .date-strip button::first-letter { text-transform: uppercase; }
+.date-strip { display: grid; grid-template-columns: 30px repeat(7,minmax(0,1fr)) 30px; gap: 10px; }
+.date-strip button { display: grid; place-items: center; border-radius: 9px; padding: 11px 0; color: #5b7480; font-size: 13px; gap: 5px; }
+.date-strip strong { color: var(--ink); font-size: 20px; }
+.date-strip button[aria-pressed] { border: 1px solid #dae6ea; }
+.date-strip button[aria-pressed=true], .date-strip button[aria-pressed=true]:hover { color: white; background: #00877e; border-color: #00877e; }
+.date-strip button[aria-pressed=true] strong { color: white; }
+.time-title { border-top: 1px solid var(--edge); margin: 26px 0 20px; padding-top: 24px; }
+.times { display: grid; grid-template-columns: 82px repeat(8, minmax(0,1fr)); gap: 9px; margin-bottom: 12px; }
+.times span { font-size: 14px; color: #516e7b; }
+.times button { font-size: 14px; font-weight: 570; background: #e2f6f3; border-radius: 7px; padding: 12px 0; }
+.times button:disabled { background: #f2f5f6; color: #83939a; opacity: 1; }
+.times button:hover:not(:disabled) { background: #007e76; color: white; }
+.timetable p { color: #637a86; margin-top: 23px; font-size: 13px; }
+.booking .setup { text-align: center; padding-bottom: 32px; }
+.booking .button--primary { background: var(--blue); color: white; padding: 12px 18px; }
+@media (max-width: 1050px) {
+  .portal-bar { flex-wrap: wrap; padding-top: 12px; gap: 12px; }
+  .portal-brand { margin-right: auto; }
+  .portal-bar nav { order: 2; width: 100%; margin: 0; overflow-x: auto; height: 44px; }
+  .times { grid-template-columns: 76px repeat(4, minmax(0,1fr)); }
+  .times span { grid-row: span 2; }
+  .booking-grid { gap: 14px; grid-template-columns: 32% minmax(0,1fr); }
+  .specialties button { padding-inline: 14px; }
+}
+@media (max-width: 780px) {
+  .booking-grid { grid-template-columns: 1fr; }
+  .specialties { flex-direction: row; padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .specialties label { width: 100%; margin: 0 0 4px; }
+  .first-slot, .specialties h2, .specialties button svg:last-child { display: none; }
+  .specialties button { width: auto; padding: 10px; border-radius: 6px; gap: 6px; font-size: 13px; }
+  .timetable { padding: 0 12px 16px; }
+  .doctor-line { margin: 0 -12px; padding: 14px; gap: 10px; flex-wrap: wrap; }
+  .doctor-line div { max-width: calc(100% - 68px); }
+  .doctor-line select { font-size: 15px; }
+  .date-strip { grid-template-columns: 18px repeat(7, minmax(0,1fr)) 18px; gap: 3px; }
+  .date-strip strong { font-size: 16px; }
+  .booking-title h1 { font-size: 23px; }
+  .booking-title { flex-wrap: wrap; margin-bottom: 16px; }
+  .booking h2 { font-size: 16px; }
+  .portal-brand { font-size: 18px; }
+  .portal-bar { gap: 8px; }
+  .portal-bar small, .role-select .avatar { display: none; }
+  .times { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .times span { grid-column: 1/-1; }
+  .time-title small { font-size: 11px; }
+}
+.first-slot { margin-top: auto; padding: 24px 20px; background: linear-gradient(125deg,#f2fbfa,#e6f7f5); border-top: 1px solid var(--edge); }
+.first-slot small { display: block; margin-bottom: 10px; text-transform: capitalize; }
+.first-slot button { padding: 0; color: var(--blue-dark); font-size: 14px; gap: 9px; }
+.first-slot button:hover { background: transparent; text-decoration: underline; }
+.first-slot button svg { color: var(--blue); }
+.first-slot strong { font-size: 19px; margin-left: auto; }
+.first-slot p { margin: 0; font-size: 14px; }
+.booking-fields { display: grid; gap: 20px; min-width: 0; }
+.booking-fields .form-section { align-content: start; min-width: 0; }
+.dialog:has(.booking-fields) .dialog-heading { justify-content: center; text-align: center; }
+.dialog:has(.booking-fields) .dialog-heading .button { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+.dialog:has(.booking-fields) .dialog-actions { justify-content: center; }
+
+@media (min-width: 781px) {
+  .main-content { padding-block: clamp(24px, 3.6vh, 42px) 48px; }
+  .portal-bar nav a { font-size: 15px; }
+  .booking-title h1 { font-size: clamp(26px, 2.3vw, 34px); }
+  .booking-title { margin: 4px 0 24px; }
+  .stack { gap: 24px; }
+  .page-heading p, .metric-top, .tabs button { font-size: 15px; }
+  .panel-header, .schedule-tools, .report-form, .filter-grid { padding: 22px 26px; }
+  .panel-header p, .field-note, .field, .pagination, .metric small { font-size: 13px; }
+  .panel-header h2, .report-menu h2, .booking h2 { font-size: 20px; }
+  .button { min-height: 42px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+  .icon-btn { padding: 0; min-height: 34px; }
+  .metric, .shortcuts, .day-progress { padding: 22px; }
+  .metric-value { font-size: 36px; }
+  .filter-grid, .report-fields { gap: 16px; }
+  .report-menu { padding: 24px 0 14px; }
+  .report-menu h2 { margin: 0 22px 18px; }
+  .report-menu button { padding: 15px 20px; font-size: 14px; font-weight: 540; gap: 13px; border: 0; border-radius: 0; }
+  .report-menu button.active { box-shadow: inset 4px 0 #00a49c; }
+  .report-form { gap: 18px; }
+  .empty { min-height: 230px; }
+  .empty strong { font-size: 17px; }
+  .empty p, .info-box, .confirmation { font-size: 14px; }
+  .info-box { padding: 16px; }
+  th, td { padding: 14px 16px; }
+  th:first-child, td:first-child { padding-left: 26px; }
+  th:last-child, td:last-child { padding-right: 26px; }
+  .badge { font-size: 12px; padding: 6px 11px; }
+  .dialog { margin: auto; }
+  .dialog-heading, .dialog-actions { padding: 20px 26px; align-items: center; }
+  .dialog-heading h2 { font-size: 23px; }
+  .dialog-content, .form-body { padding: 26px; }
+  .dialog-actions { gap: 12px; background: #f8fbfb; }
+  .dialog-actions .button:not(.icon-btn) { min-width: 116px; }
+  .form-grid, .form-section { gap: 16px; }
+  .form-section h3 { font-size: 17px; }
+  .field { gap: 8px; font-weight: 550; }
+  .field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea { min-height: 44px; font-size: 14px; border-radius: 9px; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid #abe3de; outline-offset: 1px; }
+}
+@media (min-width: 980px) {
+  .dialog:has(.booking-fields) { width: min(1110px, 92vw); }
+  .booking-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0; }
+  .booking-fields .form-section:first-child { padding-right: 28px; }
+  .booking-fields .form-section:first-child .form-grid { grid-template-columns: 1fr; }
+  .booking-fields .form-section + .form-section { border: 0; border-left: 1px solid var(--edge); padding: 0 0 0 28px; }
+  .booking-fields textarea { min-height: 94px; }
+  .booking-fields .form-section { gap: 19px; }
+  .booking-fields .form-section h3 { display: flex; align-items: center; gap: 10px; }
+  .booking-fields h3::before { content: '1'; display: grid; place-items: center; background: #e0f6f3; color: var(--blue-dark); border-radius: 50%; width: 30px; height: 30px; font-size: 14px; }
+  .booking-fields .form-section + .form-section h3::before { content: '2'; }
+}
+@media (min-width: 1151px) {
+  .booking-grid { min-height: clamp(560px, 70vh, 780px); }
+  .timetable { display: flex; flex-direction: column; justify-content: space-between; padding-inline: clamp(26px, 2.6vw, 44px); }
+  .doctor-line { margin-inline: 0; padding: 24px 0; }
+  .doctor-line select { font-size: 21px; }
+  .doctor-line button { padding: 11px 16px; border: 1px solid #cce5e3; border-radius: 9px; }
+  .date-strip button { padding-block: clamp(11px, 1.6vh, 19px); font-size: 14px; }
+  .date-strip strong { font-size: 22px; }
+  .times { grid-template-columns: 88px repeat(8, minmax(0, 1fr)); gap: 12px; }
+  .times button { padding-block: clamp(12px, 1.65vh, 20px); font-size: 15px; border-radius: 9px; }
+  .specialties > button { padding: 20px 25px; font-size: 16px; }
+  .timetable p { text-align: center; margin-top: 14px; }
+  .report-layout > .panel:last-child .empty { min-height: 30vh; }
+}
+@media (max-width: 780px) {
+  .portal-bar, .main-content { width: 94%; }
+  .booking-fields .form-grid { grid-template-columns: 1fr; }
+  .booking-fields .form-grid--three { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dialog:has(.booking-fields) .dialog-heading h2 { font-size: 18px; }
+}
+.report-layout th, .report-layout td { padding-inline: 12px; }
+.report-layout td:first-child { white-space: nowrap; }
+@media (max-width: 979px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-top { flex-wrap: wrap; }
+  .booking-fields .form-section { gap: 12px; }
+}
+@media (max-width: 780px) {
+  .date-strip svg { width: 18px; }
+  .booking-fields .segmented .button { font-size: 12px; padding-inline: 8px; }
+}
+.directory-summary, .period-options { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.directory-summary { padding: 0 clamp(16px, 2vw, 26px) 16px; justify-content: space-between; font-size: 14px; color: var(--muted); }
+.directory-summary strong { color: var(--ink); }
+.tabs button { display: flex; align-items: center; gap: 8px; }
+.tabs button span { font-size: 12px; background: #edf5f5; padding: 3px 8px; border-radius: 12px; }
+.tabs .active span { background: #d7f4f1; }
+.open-card, .period-options .button, .directory-summary .button { min-height: 34px; padding: 6px 11px; font-size: 13px; }
+.open-card { color: var(--blue-dark); }
+.compact-header { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .period-options { gap: 4px; }
+  .period-options .button { font-size: 12px; }
+}
