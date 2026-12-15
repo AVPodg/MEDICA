@@ -5,6 +5,7 @@ WHERE EXISTS (
     FROM appointment AS past
     WHERE past.patient_id = patient.patient_id
       AND past.status = 'completed'
+      AND past.scheduled_at <= $1::timestamptz
 )
 AND NOT EXISTS (
     SELECT 1

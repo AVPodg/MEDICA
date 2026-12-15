@@ -69,13 +69,28 @@ func Generate(directory string, count int, seed int64) (Counts, error) {
 func generateBatch(count int, seed int64) *Batch {
 	random := rand.New(rand.NewSource(seed))
 	batch := &Batch{}
+	const maxPatients = 2000
+	demo := count <= maxPatients
+	type visitExample struct {
+		code, name, complaint, conclusion string
+	}
+	examples := []visitExample{
+		{"J06.9", "Острая инфекция верхних дыхательных путей", "Кашель и насморк", "Выполнен первичный осмотр"},
+		{"I10", "Эссенциальная гипертензия", "Повышенное давление", "Проверен дневник давления"},
+		{"G43.0", "Мигрень без ауры", "Приступы головной боли", "Уточнена частота приступов"},
+	}
 	for index, name := range []string{"Терапия", "Кардиология", "Неврология"} {
 		batch.Specialties = append(batch.Specialties, Specialty{Key: fmt.Sprintf("S%d", index+1), Name: name})
-		batch.Diagnoses = append(batch.Diagnoses, Diagnosis{
+		diagnosis := Diagnosis{
 			Key:  fmt.Sprintf("D%d", index+1),
 			Code: fmt.Sprintf("TEST%02d", index+1),
 			Name: fmt.Sprintf("Тестовый диагноз %d", index+1),
-		})
+		}
+		if demo {
+			diagnosis.Code = examples[index].code
+			diagnosis.Name = examples[index].name
+		}
+		batch.Diagnoses = append(batch.Diagnoses, diagnosis)
 	}
 	for index := 1; index <= 11; index++ {
 		batch.Doctors = append(batch.Doctors, Doctor{
@@ -86,7 +101,10 @@ func generateBatch(count int, seed int64) *Batch {
 			Active:       index <= 10,
 		})
 	}
-	patientCount := min(count, 2000)
+	patientCount := min(count, maxPatients)
+	if demo {
+		patientCount = min(count, max(60, count*3/5))
+	}
 	for index := 1; index <= patientCount; index++ {
 		birth := time.Date(1960+random.Intn(46), time.Month(1+random.Intn(12)), 1+random.Intn(28), 0, 0, 0, 0, time.UTC)
 		batch.Patients = append(batch.Patients, Patient{
@@ -113,15 +131,24 @@ func generateBatch(count int, seed int64) *Batch {
 			Status:     "completed",
 			Complaint:  "Тестовая жалоба",
 		}
-		switch index % 5 {
+		diagnosisIndex := index % 3
+		conclusion := "Тестовое заключение"
+		statusGroup := index % 5
+		if demo {
+			diagnosisIndex = (doctor - 1) % len(examples)
+			appointment.Complaint = examples[diagnosisIndex].complaint
+			conclusion = examples[diagnosisIndex].conclusion
+			statusGroup = index * 5 / count
+		}
+		switch statusGroup {
 		case 3:
 			appointment.Status = "cancelled"
 		case 4:
 			appointment.Status = "scheduled"
 		}
 		if appointment.Status == "completed" {
-			appointment.DiagnosisKey = fmt.Sprintf("D%d", index%3+1)
-			appointment.Conclusion = "Тестовое заключение"
+			appointment.DiagnosisKey = batch.Diagnoses[diagnosisIndex].Key
+			appointment.Conclusion = conclusion
 			if index%2 == 1 {
 				batch.Prescriptions = append(batch.Prescriptions, Prescription{
 					AppointmentKey: appointment.Key,
