@@ -41,15 +41,15 @@ export function Dashboard({ data, role, onBook, onSchedule, onPatients, onClinic
       <div className="hero-pattern" aria-hidden="true" />
       <div className="hero-copy">
         <div className="hero-date"><CalendarDays size={15} />{dateLabel(today, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-        <h1>Рабочий стол</h1>
-        <p>Расписание и пациенты поликлиники в одном месте</p>
+        <h1>{role === 'doctor' ? 'Кабинет врача' : role === 'analyst' ? 'Аналитика клиники' : 'Обзор клиники'}</h1>
+
       </div>
       <Button variant="light" onClick={primary.run}><primary.icon size={18} />{primary.label}</Button>
     </section>
     <div className="metrics">
       {metrics.map(({ label, value, text, icon: Icon, tone }) => <article className="metric panel" key={label}>
         <div className="metric-top"><span>{label}</span><span className={'tile-icon tone-' + tone}><Icon size={18} /></span></div>
-        <strong className="metric-value">{String(value).padStart(2, '0')}</strong>
+        <strong className="metric-value">{value}</strong>
         <small>{text}</small>
       </article>)}
     </div>

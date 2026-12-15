@@ -11,10 +11,17 @@ type BookingProps = {
   onSetup: () => void
 }
 
+function halfHourSlots(hour: number) {
+  return Array.from({ length: 8 }, (_, index) => {
+    const hours = String(hour + Math.floor(index / 2)).padStart(2, '0')
+    return hours + (index % 2 ? ':30' : ':00')
+  })
+}
+
 const periods = [
-  { title: 'Утро', hour: 8, icon: Sunrise },
-  { title: 'День', hour: 12, icon: Sun },
-  { title: 'Вечер', hour: 16, icon: Moon },
+  { title: 'Утро', slots: halfHourSlots(8), icon: Sunrise },
+  { title: 'День', slots: halfHourSlots(12), icon: Sun },
+  { title: 'Вечер', slots: halfHourSlots(16), icon: Moon },
 ]
 
 function specialtyIcon(name: string) {
@@ -64,6 +71,13 @@ export function BookingPage({ data, onSelect, onRecords, onSetup }: BookingProps
     return from > now && !busy.some(visit => visit.from < to && visit.to > from)
   }
 
+  const available = new Set(periods.flatMap(period => period.slots).filter(isAvailable))
+  const earliest = available.values().next().value
+
+  function selectTime(time?: string) {
+    onSelect({ day, time, doctorId: doctor.id, specialtyId: specialty.id })
+  }
+
   function showWeek(next: string) {
     const first = next < currentDay() ? currentDay() : next
     setStart(first)
@@ -89,6 +103,12 @@ export function BookingPage({ data, onSelect, onRecords, onSetup }: BookingProps
           </button>
         })}
         {!visible.length && <p>Специальность не найдена</p>}
+        {doctor && <div className="first-slot">
+          <small>{dateLabel(day, { day: 'numeric', month: 'long', weekday: 'long' })}</small>
+          {earliest ? <button onClick={() => selectTime(earliest)}>
+            <Clock3 size={20}/>Первое свободное время<strong>{earliest}</strong>
+          </button> : <p>На этот день свободных интервалов нет. Выберите другую дату.</p>}
+        </div>}
       </aside>
       {doctor ? <div className="panel timetable">
         <div className="doctor-line">
@@ -100,7 +120,7 @@ export function BookingPage({ data, onSelect, onRecords, onSetup }: BookingProps
               </select>
             </label>
           </div>
-          <button onClick={() => onSelect({ day, doctorId: doctor.id, specialtyId: specialty.id })}>Запись вручную</button>
+          <button onClick={() => selectTime()}>Запись вручную</button>
         </div>
         <div className="calendar-title">
           <h2>{monthLabel}</h2>
@@ -115,12 +135,9 @@ export function BookingPage({ data, onSelect, onRecords, onSetup }: BookingProps
           <button aria-label="Следующая неделя" disabled={start > "9999-12-18"} onClick={() => showWeek(shiftDay(start, 7))}><ChevronRight /></button>
         </div>
         <div className="time-title"><h2>Выберите время</h2><small><Clock3 size={15}/>Московское время</small></div>
-        {periods.map(({ title, hour, icon: Icon }) => <div className="times" key={title}>
+        {periods.map(({ title, slots, icon: Icon }) => <div className="times" key={title}>
           <span><Icon size={18}/>{title}</span>
-          {Array.from({ length: 8 }, (_, index) => {
-            const time = String(hour + Math.floor(index / 2)).padStart(2, '0') + (index % 2 ? ':30' : ':00')
-            return <button key={time} disabled={!isAvailable(time)} onClick={() => onSelect({ day, time, doctorId: doctor.id, specialtyId: specialty.id })}>{time}</button>
-          })}
+          {slots.map(time => <button key={time} disabled={!available.has(time)} onClick={() => selectTime(time)}>{time}</button>)}
         </div>)}
         <p>Интервалы по 30 минут рассчитаны по записям без учёта смен. Серым отмечено занятое и прошедшее время.</p>
       </div> : <div className="panel"><Empty title="Нет совпадений" body="Попробуйте другое название специальности." /></div>}

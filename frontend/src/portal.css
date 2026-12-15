@@ -1,5 +1,5 @@
 .portal-head { background: white; border-bottom: 1px solid #dbe6e9; }
-.portal-bar, .main-content { width: min(1200px, 94%); margin: auto; padding-inline: 0; }
+.portal-bar, .main-content { width: min(1520px, 92%); margin: auto; padding-inline: 0; }
 .portal-bar, .portal-brand, .portal-bar nav, .portal-bar nav a, .booking-title, .booking-title button,
 .specialties button, .specialties label, .doctor-line, .calendar-title, .calendar-title label,
 .time-title, .time-title small, .times span { display: flex; align-items: center; gap: 9px; }
@@ -20,10 +20,10 @@
 .booking-title h1 { font-size: 32px; font-weight: 660; }
 .booking-title button, .doctor-line button, .calendar-title label { font-size: 14px; font-weight: 550; }
 .booking-title button:hover, .doctor-line button:hover, .calendar-title label:hover { text-decoration: underline; }
-.booking-grid { display: grid; grid-template-columns: 28% minmax(0, 1fr); align-items: start; gap: 24px; }
-.booking .panel { border: 1px solid #dfeaec; box-shadow: 0 4px 14px #22475406; }
+.booking-grid { display: grid; grid-template-columns: 27% minmax(0, 1fr); align-items: stretch; gap: 24px; }
+
 .booking h2 { font-size: 19px; font-weight: 640; letter-spacing: -.4px; }
-.specialties { padding: 24px 0 14px; }
+.specialties { padding: 26px 0 0; display: flex; flex-direction: column; overflow: hidden; }
 .specialties h2, .specialties label, .specialties p { margin: 0 22px 18px; }
 .specialties label { background: #f3f7f8; padding: 0 13px; color: #6b828e; border-radius: 8px; }
 .specialties label input[type="search"] { font-size: 14px; width: 100%; min-width: 0; padding: 13px 0; border: 0; background: transparent; }
@@ -67,14 +67,14 @@
   .portal-bar nav { order: 2; width: 100%; margin: 0; overflow-x: auto; height: 44px; }
   .times { grid-template-columns: 76px repeat(4, minmax(0,1fr)); }
   .times span { grid-row: span 2; }
-  .booking-grid { gap: 14px; }
+  .booking-grid { gap: 14px; grid-template-columns: 32% minmax(0,1fr); }
   .specialties button { padding-inline: 14px; }
 }
 @media (max-width: 780px) {
   .booking-grid { grid-template-columns: 1fr; }
-  .specialties { padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .specialties { flex-direction: row; padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
   .specialties label { width: 100%; margin: 0 0 4px; }
-  .specialties h2, .specialties button svg:last-child { display: none; }
+  .first-slot, .specialties h2, .specialties button svg:last-child { display: none; }
   .specialties button { width: auto; padding: 10px; border-radius: 6px; gap: 6px; font-size: 13px; }
   .timetable { padding: 0 12px 16px; }
   .doctor-line { margin: 0 -12px; padding: 14px; gap: 10px; flex-wrap: wrap; }
@@ -91,4 +91,100 @@
   .times { grid-template-columns: repeat(4, minmax(0,1fr)); }
   .times span { grid-column: 1/-1; }
   .time-title small { font-size: 11px; }
+}
+.first-slot { margin-top: auto; padding: 24px 20px; background: linear-gradient(125deg,#f2fbfa,#e6f7f5); border-top: 1px solid var(--edge); }
+.first-slot small { display: block; margin-bottom: 10px; text-transform: capitalize; }
+.first-slot button { padding: 0; color: var(--blue-dark); font-size: 14px; gap: 9px; }
+.first-slot button:hover { background: transparent; text-decoration: underline; }
+.first-slot button svg { color: var(--blue); }
+.first-slot strong { font-size: 19px; margin-left: auto; }
+.first-slot p { margin: 0; font-size: 14px; }
+.booking-fields { display: grid; gap: 20px; min-width: 0; }
+.booking-fields .form-section { align-content: start; min-width: 0; }
+.dialog:has(.booking-fields) .dialog-heading { justify-content: center; text-align: center; }
+.dialog:has(.booking-fields) .dialog-heading .button { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+.dialog:has(.booking-fields) .dialog-actions { justify-content: center; }
+
+@media (min-width: 781px) {
+  .main-content { padding-block: clamp(24px, 3.6vh, 42px) 48px; }
+  .portal-bar nav a { font-size: 15px; }
+  .booking-title h1 { font-size: clamp(26px, 2.3vw, 34px); }
+  .booking-title { margin: 4px 0 24px; }
+  .stack { gap: 24px; }
+  .page-heading p, .metric-top, .tabs button { font-size: 15px; }
+  .panel-header, .schedule-tools, .report-form, .filter-grid { padding: 22px 26px; }
+  .panel-header p, .field-note, .field, .pagination, .metric small { font-size: 13px; }
+  .panel-header h2, .report-menu h2, .booking h2 { font-size: 20px; }
+  .button { min-height: 42px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+  .icon-btn { padding: 0; min-height: 34px; }
+  .metric, .shortcuts, .day-progress { padding: 22px; }
+  .metric-value { font-size: 36px; }
+  .filter-grid, .report-fields { gap: 16px; }
+  .report-menu { padding: 24px 0 14px; }
+  .report-menu h2 { margin: 0 22px 18px; }
+  .report-menu button { padding: 15px 20px; font-size: 14px; font-weight: 540; gap: 13px; border: 0; border-radius: 0; }
+  .report-menu button.active { box-shadow: inset 4px 0 #00a49c; }
+  .report-form { gap: 18px; }
+  .empty { min-height: 230px; }
+  .empty strong { font-size: 17px; }
+  .empty p, .info-box, .confirmation { font-size: 14px; }
+  .info-box { padding: 16px; }
+  th, td { padding: 14px 16px; }
+  th:first-child, td:first-child { padding-left: 26px; }
+  th:last-child, td:last-child { padding-right: 26px; }
+  .badge { font-size: 12px; padding: 6px 11px; }
+  .dialog { margin: auto; }
+  .dialog-heading, .dialog-actions { padding: 20px 26px; align-items: center; }
+  .dialog-heading h2 { font-size: 23px; }
+  .dialog-content, .form-body { padding: 26px; }
+  .dialog-actions { gap: 12px; background: #f8fbfb; }
+  .dialog-actions .button:not(.icon-btn) { min-width: 116px; }
+  .form-grid, .form-section { gap: 16px; }
+  .form-section h3 { font-size: 17px; }
+  .field { gap: 8px; font-weight: 550; }
+  .field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea { min-height: 44px; font-size: 14px; border-radius: 9px; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid #abe3de; outline-offset: 1px; }
+}
+@media (min-width: 980px) {
+  .dialog:has(.booking-fields) { width: min(1110px, 92vw); }
+  .booking-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0; }
+  .booking-fields .form-section:first-child { padding-right: 28px; }
+  .booking-fields .form-section:first-child .form-grid { grid-template-columns: 1fr; }
+  .booking-fields .form-section + .form-section { border: 0; border-left: 1px solid var(--edge); padding: 0 0 0 28px; }
+  .booking-fields textarea { min-height: 94px; }
+  .booking-fields .form-section { gap: 19px; }
+  .booking-fields .form-section h3 { display: flex; align-items: center; gap: 10px; }
+  .booking-fields h3::before { content: '1'; display: grid; place-items: center; background: #e0f6f3; color: var(--blue-dark); border-radius: 50%; width: 30px; height: 30px; font-size: 14px; }
+  .booking-fields .form-section + .form-section h3::before { content: '2'; }
+}
+@media (min-width: 1151px) {
+  .booking-grid { min-height: clamp(560px, 70vh, 780px); }
+  .timetable { display: flex; flex-direction: column; justify-content: space-between; padding-inline: clamp(26px, 2.6vw, 44px); }
+  .doctor-line { margin-inline: 0; padding: 24px 0; }
+  .doctor-line select { font-size: 21px; }
+  .doctor-line button { padding: 11px 16px; border: 1px solid #cce5e3; border-radius: 9px; }
+  .date-strip button { padding-block: clamp(11px, 1.6vh, 19px); font-size: 14px; }
+  .date-strip strong { font-size: 22px; }
+  .times { grid-template-columns: 88px repeat(8, minmax(0, 1fr)); gap: 12px; }
+  .times button { padding-block: clamp(12px, 1.65vh, 20px); font-size: 15px; border-radius: 9px; }
+  .specialties > button { padding: 20px 25px; font-size: 16px; }
+  .timetable p { text-align: center; margin-top: 14px; }
+  .report-layout > .panel:last-child .empty { min-height: 30vh; }
+}
+@media (max-width: 780px) {
+  .portal-bar, .main-content { width: 94%; }
+  .booking-fields .form-grid { grid-template-columns: 1fr; }
+  .booking-fields .form-grid--three { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dialog:has(.booking-fields) .dialog-heading h2 { font-size: 18px; }
+}
+.report-layout th, .report-layout td { padding-inline: 12px; }
+.report-layout td:first-child { white-space: nowrap; }
+@media (max-width: 979px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-top { flex-wrap: wrap; }
+  .booking-fields .form-section { gap: 12px; }
+}
+@media (max-width: 780px) {
+  .date-strip svg { width: 18px; }
+  .booking-fields .segmented .button { font-size: 12px; padding-inline: 8px; }
 }
