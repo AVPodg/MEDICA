@@ -1521,7 +1521,7 @@ paths:
       - Отчёты
       operationId: getWithoutBooking
       summary: Пациенты без будущей записи
-      description: '06.2, patients_without_upcoming_appointments.sql. Пациент имеет completed и не имеет scheduled
+      description: '06.2, patients_without_upcoming_appointments.sql. Пациент имеет completed с началом не позднее asOf и не имеет scheduled
         после asOf. Порядок patientId. Типы: ID, string, string. Порядок фиксирован. Пагинация применяется после
         всех вычислений, включая LAG и RANK; total — число строк до пагинации.'
       x-roles:
@@ -2967,7 +2967,7 @@ components:
         offset:
           type: integer
           minimum: 0
-      description: '06.2, patients_without_upcoming_appointments.sql. Пациент имеет completed и не имеет scheduled
+      description: '06.2, patients_without_upcoming_appointments.sql. Пациент имеет completed с началом не позднее asOf и не имеет scheduled
         после asOf. Порядок patientId. Типы: ID, string, string.'
     WithoutConclusionReport:
       type: object

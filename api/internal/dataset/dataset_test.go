@@ -41,6 +41,11 @@ func TestGenerateReproducibly(t *testing.T) {
 	if batch.Counts().OperationalRows() < 1000 || len(batch.Appointments) != 1000 {
 		t.Fatal(batch.Counts())
 	}
+	previous := batch.Appointments[200]
+	followUp := batch.Appointments[800]
+	if previous.Status != "completed" || followUp.Status != "scheduled" || previous.PatientKey != followUp.PatientKey || !previous.Start.Before(followUp.Start) {
+		t.Fatal("expected a return visit after a completed appointment")
+	}
 	changed := filepath.Join(t.TempDir(), "changed")
 	if _, err := Generate(changed, 1000, 43); err != nil {
 		t.Fatal(err)

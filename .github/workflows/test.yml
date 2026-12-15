@@ -46,9 +46,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      DB_ADMIN_PASSWORD: ci-admin
-      DB_APP_PASSWORD: ci-app
-      DB_MIGRATION_PASSWORD: ci-migrations
       COMPOSE_FILE: compose.yml:tests/ci/compose.yml
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +53,13 @@ jobs:
         with:
           go-version: '1.26'
           cache-dependency-path: api/go.sum
+      - name: Generate temporary database passwords
+        run: |
+          for role in ADMIN APP MIGRATION; do
+            password=$(openssl rand -hex 24)
+            echo "::add-mask::$password"
+            echo "DB_${role}_PASSWORD=$password" >> "$GITHUB_ENV"
+          done
       - name: Start PostgreSQL, run migrations and start API
         run: docker compose up --build -d
       - name: Create isolated database for integration tests
@@ -67,7 +71,7 @@ jobs:
           PGHOST: 127.0.0.1
           PGDATABASE: medica_test
           PGUSER: medica_migrator
-          PGPASSWORD: ci-migrations
+          PGPASSWORD: ${{ env.DB_MIGRATION_PASSWORD }}
           PGSSLMODE: disable
         run: |
           go vet ./...
@@ -83,7 +87,7 @@ jobs:
           PGHOST: 127.0.0.1
           PGDATABASE: medica_history_test
           PGUSER: medica_migrator
-          PGPASSWORD: ci-migrations
+          PGPASSWORD: ${{ env.DB_MIGRATION_PASSWORD }}
           PGSSLMODE: disable
         run: go test -count=1 -v ./cmd/history
       - uses: actions/setup-node@v4

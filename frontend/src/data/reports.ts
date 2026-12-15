@@ -48,7 +48,8 @@ export function calculateReport(data: ClinicData, report: ReportId, filters: Rep
       break
     case 'without-booking': {
       const checkpoint = Date.parse(asOf ?? new Date().toISOString())
-      const pastPatients = new Set(visits.filter(visit => visit.status === 'completed').map(visit => visit.patientId))
+      const pastPatients = new Set(visits.filter(visit => visit.status === 'completed' && Date.parse(visit.scheduledAt) <= checkpoint)
+        .map(visit => visit.patientId))
       const bookedPatients = new Set(visits.filter(visit => visit.status === 'scheduled' && Date.parse(visit.scheduledAt) > checkpoint)
         .map(visit => visit.patientId))
       rows = data.patients.filter(patient => pastPatients.has(patient.id) && !bookedPatients.has(patient.id))
