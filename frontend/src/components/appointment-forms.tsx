@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search, Trash2 } from 'lucide-react'
-import type { Appointment, Booking, BookingTime, ClinicData, ClinicalResult, Patient } from '../data/model'
+import type { Appointment, Booking, BookingTime, ClinicData, ClinicalResult, Patient, Slot } from '../data/model'
 import { byId } from '../data/model'
 import { atClinicTime, clockTime, dateKey, fullTime } from '../data/dates'
 import { ActionForm, Button, Dialog, Field, fieldNumber, fieldText } from './ui'
@@ -34,14 +34,14 @@ export const readPatient = (form: FormData) => ({
   birthDate: fieldText(form, 'birthDate'), phone: fieldText(form, 'phone'),
 })
 
-export function BookingDialog({ data, day, selectedPatient, onClose, onBook }: {
-  data: ClinicData; day: string; selectedPatient?: number; onClose: () => void; onBook: (booking: Booking) => Promise<void>
+export function BookingDialog({ data, day, selectedPatient, slot, onClose, onBook }: {
+  data: ClinicData; day: string; selectedPatient?: number; slot?: Slot; onClose: () => void; onBook: (booking: Booking) => Promise<void>
 }) {
   const [patientMode, setPatientMode] = useState<'existing' | 'new'>(data.patients.length ? 'existing' : 'new')
   const [search, setSearch] = useState('')
   const [patientId, setPatientId] = useState(selectedPatient ?? 0)
-  const [specialtyId, setSpecialtyId] = useState(0)
-  const [doctorId, setDoctorId] = useState(0)
+  const [specialtyId, setSpecialtyId] = useState(slot?.specialtyId ?? 0)
+  const [doctorId, setDoctorId] = useState(slot?.doctorId ?? 0)
   const matches = data.patients.filter(patient => patient.id === patientId || (patient.fullName + ' ' + patient.recordNumber)
     .toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru')))
   const doctors = data.doctors.filter(doctor => doctor.active && (!specialtyId || doctor.specialtyId === specialtyId))
@@ -82,7 +82,7 @@ export function BookingDialog({ data, day, selectedPatient, onClose, onBook }: {
             {doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.fullName}</option>)}
           </select></Field>
         </div>
-        <TimeFields day={day} />
+        <TimeFields day={slot?.day ?? day} time={slot?.time} />
         <Field label="Жалоба или причина обращения"><textarea name="complaint" rows={2} placeholder="При необходимости" /></Field>
       </div>
     </ActionForm>

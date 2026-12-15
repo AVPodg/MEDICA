@@ -1,28 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ArrowRight, BarChart3, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, LayoutGrid, Menu, Search, Stethoscope, UsersRound, X } from 'lucide-react'
-import type { ClinicData, Role } from './data/model'
+import { ArrowRight, CheckCircle2, ChevronDown, Cross, Search } from 'lucide-react'
+import type { ClinicData, Role, Slot } from './data/model'
 import { byId, emptyClinic, errorMessage, roles } from './data/model'
 import { currentDay, dateKey, fullTime } from './data/dates'
 import { gateway, isDemo } from './data/gateway'
 import { ActionForm, Alert, Avatar, Button, Dialog, Empty } from './components/ui'
 import { BookingDialog, ClinicalDialog, RescheduleDialog } from './components/appointment-forms'
 import { AppointmentDetails, PatientDetails } from './components/records'
+import { BookingPage } from './pages/booking'
 import { Dashboard } from './pages/dashboard'
 import { Appointments } from './pages/appointments'
 import { DirectoryPage } from './pages/directory'
 import { ReportsPage } from './pages/reports'
 
 const sections = [
-  { id: 'overview', name: 'Обзор', icon: LayoutGrid, roles: ['registrar', 'doctor', 'analyst'] },
-  { id: 'schedule', name: 'Расписание', icon: CalendarDays, roles: ['registrar', 'doctor', 'analyst'] },
-  { id: 'patients', name: 'Пациенты', icon: UsersRound, roles: ['registrar', 'doctor'] },
-  { id: 'clinical', name: 'Приём врача', icon: Stethoscope, roles: ['doctor'] },
-  { id: 'reports', name: 'Отчёты', icon: BarChart3, roles: ['analyst'] },
-  { id: 'directories', name: 'Справочники', icon: ClipboardList, roles: ['registrar'] },
+  { id: 'overview', name: 'Запись к врачу', roles: ['registrar'] },
+  { id: 'dashboard', name: 'Обзор', roles: ['registrar', 'doctor', 'analyst'] },
+  { id: 'schedule', name: 'Расписание', roles: ['registrar', 'doctor', 'analyst'] },
+  { id: 'patients', name: 'Пациенты', roles: ['registrar', 'doctor'] },
+  { id: 'clinical', name: 'Приём врача', roles: ['doctor'] },
+  { id: 'reports', name: 'Отчёты', roles: ['analyst'] },
+  { id: 'directories', name: 'Справочники', roles: ['registrar'] },
 ] as const
 
 type Page = (typeof sections)[number]['id']
-type Modal = { type: 'booking'; patientId?: number } | { type: 'search' } |
+type Modal = { type: 'booking'; patientId?: number; slot?: Slot } | { type: 'search' } |
   { type: 'patient' | 'appointment' | 'reschedule' | 'cancel' | 'complete'; id: number }
 
 function readPage(): Page {
@@ -39,7 +41,6 @@ export default function App() {
   const [role, setRole] = useState<Role>(readRole)
   const [page, setPage] = useState(readPage)
   const [day, setDay] = useState(currentDay)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [data, setData] = useState<ClinicData>(emptyClinic)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
@@ -47,12 +48,11 @@ export default function App() {
   const [modal, setModal] = useState<Modal>()
   const canBook = role === 'registrar'
   const allowedSections = sections.filter(section => section.roles.some(value => value === role))
-  const activeSection = allowedSections.find(section => section.id === page) ?? sections[0]
+  const activeSection = allowedSections.find(section => section.id === page) ?? allowedSections[0]
 
   const goTo = useCallback((next: Page) => {
     window.location.hash = next
     setPage(next)
-    setMenuOpen(false)
   }, [])
 
   const reload = useCallback(async () => {
@@ -85,7 +85,6 @@ export default function App() {
         event.preventDefault()
         setModal({ type: 'search' })
       }
-      if (event.key === 'Escape') setMenuOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -122,37 +121,17 @@ export default function App() {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
     }}>Перейти к содержимому</a>
-    {menuOpen && <button className="nav-overlay" aria-label="Закрыть меню" onClick={() => setMenuOpen(false)} />}
-    <aside className={menuOpen ? 'sidebar sidebar--open' : 'sidebar'} id="navigation">
-      <a className="brand" href="#overview" onClick={() => goTo('overview')}>
-        <span className="brand-mark"><Activity size={26} strokeWidth={2.25} /></span>
-        <span><strong>MEDICA</strong><small>ПОЛИКЛИНИКА</small></span>
-      </a>
-      <nav aria-label="Основная навигация">
-        <p className="nav-label">Рабочее пространство</p>
-        {allowedSections.map(({ id, name, icon: Icon }) => <a key={id} href={'#' + id}
-          aria-current={activeSection.id === id ? 'page' : undefined} onClick={() => goTo(id)}>
-          <Icon size={19} /><span>{name}</span>
-        </a>)}
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="workspace-card">
-          <span className="workspace-icon"><Stethoscope size={19} /></span>
-          <div className="cell-stack"><strong>Поликлиника</strong><small>Рабочее пространство</small></div>
-        </div>
-      </div>
-    </aside>
     <div className="app-main">
-      <header className="topbar">
-        <div className="topbar-leading">
-          <Button variant="ghost" className="icon-btn menu-toggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</Button>
-          <div className="breadcrumbs"><span>Поликлиника</span><span className="crumb-divider">/</span><strong>{activeSection.name}</strong></div>
-        </div>
-        <div className="topbar-actions">
-          {role !== 'analyst' && <button className="search-trigger" onClick={() => setModal({ type: 'search' })} disabled={!loaded} aria-label="Поиск пациента">
-            <Search size={17} /><span>Поиск пациента</span><kbd>Ctrl K</kbd>
-          </button>}
-          <span className="mode-pill"><i />{isDemo ? 'Демо-режим' : 'Подключение к API'}</span>
+      <header className="portal-head">
+        <div className="portal-bar">
+          <a className="portal-brand" href="#overview"><Cross size={31} strokeWidth={3} />MEDICA</a>
+          <nav aria-label="Основная навигация">
+            {allowedSections.map(({ id, name }) => <a key={id} href={'#' + id}
+              aria-current={activeSection.id === id ? 'page' : undefined}>{name}</a>)}
+          </nav>
+          {isDemo && <small>Демо</small>}
+          {role !== 'analyst' && <button className="portal-search" title="Поиск пациента (Ctrl K)" aria-label="Поиск пациента"
+            onClick={() => setModal({ type: 'search' })} disabled={!loaded}><Search size={20} /></button>}
           <label className="role-select" title="Переключение рабочих экранов"><Avatar name={roles[role]} /><select aria-label="Роль" value={role} onChange={event => changeRole(event.target.value as Role)}>
             {Object.entries(roles).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select><ChevronDown size={15} /></label>
@@ -162,7 +141,9 @@ export default function App() {
         {error && <div className="load-error"><Alert message={error} /><Button variant="secondary" onClick={() => void reload()}>Повторить</Button></div>}
         {!loaded ? <section className="panel"><Empty title={error ? 'Данные не загружены' : 'Загружаем рабочее пространство'}
           body={error ? 'Восстановите подключение и повторите загрузку.' : 'Это займёт несколько секунд.'} /></section> : <>
-          {activeSection.id === 'overview' && <Dashboard data={data} role={role} onBook={() => openBooking()}
+          {activeSection.id === 'overview' && <BookingPage data={data} onSelect={slot => setModal({ type: 'booking', slot })}
+            onRecords={() => setModal({ type: 'search' })} onSetup={() => goTo('directories')} />}
+          {activeSection.id === 'dashboard' && <Dashboard data={data} role={role} onBook={() => openBooking()}
             onSchedule={() => { setDay(currentDay()); goTo('schedule') }} onPatients={() => goTo('patients')} onClinical={() => goTo('clinical')} onReports={() => goTo('reports')} onOpen={openAppointment} />}
           {(activeSection.id === 'schedule' || activeSection.id === 'clinical') && <Appointments key={activeSection.id} data={data} day={day} onDay={setDay} canBook={canBook}
             clinical={activeSection.id === 'clinical'} onBook={() => openBooking()} onOpen={openAppointment} />}
@@ -173,7 +154,7 @@ export default function App() {
       </main>
     </div>
     {modal?.type === 'search' && <PatientSearch patients={data.patients} onSelect={openPatient} onClose={closeModal} />}
-    {modal?.type === 'booking' && canBook && <BookingDialog data={data} day={day} selectedPatient={modal.patientId} onClose={closeModal}
+    {modal?.type === 'booking' && canBook && <BookingDialog data={data} day={day} selectedPatient={modal.patientId} slot={modal.slot} onClose={closeModal}
       onBook={async booking => {
         const id = await gateway.book(booking)
         setDay(dateKey(booking.scheduledAt))
