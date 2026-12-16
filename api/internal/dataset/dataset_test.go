@@ -177,7 +177,7 @@ func datasetDatabase(t *testing.T) *sql.DB {
 		"000006_appointment_status.up.sql", "000007_prescription_values.up.sql", "000008_close_visit.up.sql",
 		"000013_weekly_doctor_workload.up.sql",
 	} {
-		content, err := os.ReadFile(filepath.Join("../../../migrations", filename))
+		content, err := os.ReadFile(filepath.Join("../../../db/migrations", filename))
 		if err != nil {
 			t.Fatal(err)
 		}

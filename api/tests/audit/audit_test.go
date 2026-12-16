@@ -253,7 +253,7 @@ func execute(t *testing.T, operationContext context.Context, transaction *sql.Tx
 
 func migrationSQL(t *testing.T, filename string) string {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", filename))
+	content, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "migrations", filename))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func installTestDatabase(t *testing.T, operationContext context.Context, databas
 	}
 	execute(t, operationContext, transaction, `CREATE TABLE public.schema_migrations (
 		version bigint PRIMARY KEY, filename text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`)
-	files, err := filepath.Glob(filepath.Join("..", "..", "..", "migrations", "*.up.sql"))
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "db", "migrations", "*.up.sql"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("find migrations: files=%v, error=%v", files, err)
 	}

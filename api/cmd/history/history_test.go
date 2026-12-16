@@ -47,7 +47,7 @@ func legacyDatabase(t *testing.T) (context.Context, *sql.DB) {
 
 func TestHistoryUpgradePreservesLab2(t *testing.T) {
 	ctx, database := legacyDatabase(t)
-	if err := upgradeHistory(ctx, database, "../../../migrations", "../../../db/history"); err != nil {
+	if err := upgradeHistory(ctx, database, "../../../db/migrations", "../../../db/history"); err != nil {
 		t.Fatal(err)
 	}
 	var patients, appointments, prescriptions, conclusions int
@@ -66,7 +66,7 @@ func TestHistoryUpgradePreservesLab2(t *testing.T) {
 	if err != nil || nextPatient <= 40 || nextAppointment <= 60 {
 		t.Fatalf("identity or booking broken after upgrade: patient=%d, appointment=%d, error=%v", nextPatient, nextAppointment, err)
 	}
-	if err := upgradeHistory(ctx, database, "../../../migrations", "../../../db/history"); err == nil {
+	if err := upgradeHistory(ctx, database, "../../../db/migrations", "../../../db/history"); err == nil {
 		t.Fatal("a second legacy upgrade must be rejected")
 	}
 	t.Log("176 original rows preserved, missing conclusions remain absent, new IDs and booking work, second upgrade rejected")
@@ -79,7 +79,7 @@ func TestHistoryConflictRollsBackSchema(t *testing.T) {
         FROM appointment WHERE status <> 'cancelled' ORDER BY appointment_id LIMIT 1`); err != nil {
 		t.Fatal(err)
 	}
-	if err := upgradeHistory(ctx, database, "../../../migrations", "../../../db/history"); err == nil {
+	if err := upgradeHistory(ctx, database, "../../../db/migrations", "../../../db/history"); err == nil {
 		t.Fatal("overlapping legacy history must be rejected")
 	} else {
 		t.Log("expected migration error:", err)

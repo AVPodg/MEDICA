@@ -33,7 +33,7 @@ func newTestSchema(t *testing.T) *sql.DB {
 
 func applyMigrations(t *testing.T, database *sql.DB, pattern string) {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join("..", "..", "..", "migrations", pattern))
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "db", "migrations", pattern))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("find migrations %s: %v", pattern, err)
 	}

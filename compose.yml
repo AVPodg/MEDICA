@@ -43,7 +43,7 @@ services:
       target: benchmark
     volumes:
       - ./db/reports:/reports:ro
-      - ./migrations:/migrations:ro
+      - ./db/migrations:/migrations:ro
       - ./docs/stage09/results:/results
     environment:
       PGHOST: ${DB_HOST:-db}
@@ -60,7 +60,7 @@ services:
       target: history
     volumes:
       - ./db/history:/history:ro
-      - ./migrations:/migrations:ro
+      - ./db/migrations:/migrations:ro
     environment:
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
@@ -83,9 +83,9 @@ services:
       DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
     volumes:
      - pgdata:/var/lib/postgresql/data
-     - ./db/create-app-role.sql:/docker-entrypoint-initdb.d/10-create-app-role.sql:ro
-     - ./db/create-migration-role.sql:/docker-entrypoint-initdb.d/20-create-migration-role.sql:ro
-     - ./db/configure-schema-access.sql:/docker-entrypoint-initdb.d/30-configure-schema-access.sql:ro
+     - ./db/init/create-app-role.sql:/docker-entrypoint-initdb.d/10-create-app-role.sql:ro
+     - ./db/init/create-migration-role.sql:/docker-entrypoint-initdb.d/20-create-migration-role.sql:ro
+     - ./db/init/configure-schema-access.sql:/docker-entrypoint-initdb.d/30-configure-schema-access.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
       interval: 5s
@@ -109,7 +109,7 @@ services:
       PGSSLMODE: disable
       PGCONNECT_TIMEOUT: "5"
     volumes:
-      - ./migrations:/migrations:ro
+      - ./db/migrations:/migrations:ro
 
   data:
     profiles: ["tools"]
