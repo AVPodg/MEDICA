@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 
-	"github.com/AVPodg/MEDICA/api/internal/httpapi"
 	"github.com/AVPodg/MEDICA/api/internal/model"
 	"github.com/AVPodg/MEDICA/api/internal/validation"
 )
@@ -23,7 +21,7 @@ type CloseVisitRequest struct {
 	Prescriptions []Prescription   `json:"prescriptions"`
 }
 
-func (input CloseVisitRequest) validate() string {
+func (input CloseVisitRequest) Validate() string {
 	if !validation.ValidRequiredText(input.Conclusion, 0) {
 		return "conclusion"
 	}
@@ -80,7 +78,7 @@ func (input CloseVisitRequest) validate() string {
 
 func (diagnosis *VisitDiagnosis) UnmarshalJSON(data []byte) error {
 	type fields VisitDiagnosis
-	if field := httpapi.DecodeObject(data, (*fields)(diagnosis), []string{"diagnosisId", "primary", "note"}); field != "" {
+	if field := validation.DecodeObject(data, (*fields)(diagnosis), []string{"diagnosisId", "primary", "note"}); field != "" {
 		return fmt.Errorf("invalid diagnosis: %s", field)
 	}
 	var required struct {
@@ -98,65 +96,8 @@ func (diagnosis *VisitDiagnosis) UnmarshalJSON(data []byte) error {
 func (prescription *Prescription) UnmarshalJSON(data []byte) error {
 	type fields Prescription
 	allowed := []string{"medication", "dose", "unit", "timesPerDay", "days", "instructions"}
-	if field := httpapi.DecodeObject(data, (*fields)(prescription), allowed); field != "" {
+	if field := validation.DecodeObject(data, (*fields)(prescription), allowed); field != "" {
 		return fmt.Errorf("invalid prescription: %s", field)
 	}
 	return nil
-}
-
-type ClinicalHandler struct{ store ClinicalStore }
-
-func RegisterClinical(mux *http.ServeMux, store ClinicalStore) {
-	handler := &ClinicalHandler{store: store}
-	mux.HandleFunc("GET /appointments", httpapi.WithRequest(handler.listAppointments))
-	mux.HandleFunc("GET /appointments/{id}", httpapi.WithRequest(handler.getAppointment))
-	mux.HandleFunc("POST /appointments/{id}/close", httpapi.WithRequest(handler.closeVisit))
-}
-
-func (handler *ClinicalHandler) getAppointment(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	appointment, err := handler.store.GetAppointment(request.Context(), id)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, appointment)
-}
-
-func (handler *ClinicalHandler) closeVisit(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	var input CloseVisitRequest
-	if !httpapi.ReadJSON(response, request, &input, []string{"conclusion", "diagnoses", "prescriptions"}) {
-		return
-	}
-	if field := input.validate(); field != "" {
-		httpapi.WriteValidationError(response, field)
-		return
-	}
-	appointment, err := handler.store.CloseVisit(request.Context(), id, input)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, appointment)
-}
-
-func (handler *ClinicalHandler) listAppointments(response http.ResponseWriter, request *http.Request) {
-	options, field := readAppointmentOptions(request)
-	if field != "" {
-		httpapi.WriteValidationError(response, field)
-		return
-	}
-	page, err := handler.store.ListAppointments(request.Context(), options)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, page)
 }

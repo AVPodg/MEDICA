@@ -27,13 +27,16 @@ docker compose run --rm --no-deps data load -dir /data/generated/demo
 | Каталог | Назначение |
 |---|---|
 | `api/cmd/` | Точки входа API, мигратора, генератора данных, замеров и переноса истории |
-| `api/internal/directory/`, `appointments/`, `reports/` | Справочники, операции приёмов и аналитика |
+| [api/internal/app/](api/internal/app/) | Запуск сервера, подключение PostgreSQL и сборка зависимостей |
+| [api/internal/httpapi/](api/internal/httpapi/) | Маршруты в routes.go, обработчики по разделам, чтение запросов и ответы |
+| [api/internal/directory/](api/internal/directory/), [appointments/](api/internal/appointments/), [reports/](api/internal/reports/) | Модели справочников и приёмов, проверки предметных данных и выполнение отчётов |
 | `api/internal/storage/` | Хранилища PostgreSQL и в памяти для справочников и приёмов |
-| `api/internal/httpapi/` | Общие проверки и ответы HTTP |
 | `db/migrations/`, `db/init/` | Версии схемы и настройка ролей на новом томе |
 | `db/reports/`, `db/history/` | Отчётные SQL-запросы и сохранение истории ЛР2 |
-| `frontend/src/` | Навигация в `app/`, экраны в `pages/`, предметные компоненты в `features/`, общие компоненты в `shared/` |
+| `frontend/src/` | Оболочка и рабочий стол в app/, экраны и компоненты по разделам в features/, доступ к данным в data/, общие элементы в shared/ |
 | `data/`, `tests/` | Примеры CSV и сквозные проверки |
+
+Для задачи переноса приёма откройте [форму в интерфейсе](frontend/src/features/appointments/appointment-forms.tsx), затем [HTTP-обработчик](api/internal/httpapi/booking.go) и [реализацию для PostgreSQL](api/internal/storage/appointments_postgres.go).
 
 ## Документация
 

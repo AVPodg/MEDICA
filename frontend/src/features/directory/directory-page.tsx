@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ArrowUpRight, Pencil, Plus, Search, Trash2 } from 'lucide-react'
-import type { ClinicData, Diagnosis, Directory, Doctor, Patient, Specialty } from '../data/model'
-import { byId } from '../data/model'
-import { dateLabel } from '../data/dates'
-import { PatientFields, readPatient } from '../features/patients/patient-fields'
-import { ActionForm, Avatar, Button, DataTable, Dialog, Field, Heading, fieldNumber, fieldText } from '../shared/ui'
-import { gateway } from '../data/gateway'
+import type { ClinicData, Diagnosis, Directory, Doctor, Patient, Specialty } from '../../data/model'
+import { byId } from '../../data/model'
+import { dateLabel } from '../../data/dates'
+import { PatientFields, readPatient } from '../patients/patient-fields'
+import { ActionForm, Avatar, Button, DataTable, Dialog, Field, Heading, fieldNumber, fieldText } from '../../shared/ui'
+import { gateway } from '../../data/gateway'
 
 type RecordRow = Patient | Doctor | Specialty | Diagnosis
 type Catalog = Exclude<Directory, 'patients'>

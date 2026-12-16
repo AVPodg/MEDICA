@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/AVPodg/MEDICA/api/internal/directory"
+	"github.com/AVPodg/MEDICA/api/internal/httpapi"
 	"github.com/AVPodg/MEDICA/api/internal/testsupport"
 )
 
@@ -21,7 +22,7 @@ func TestDirectoryContract(t *testing.T) {
 func checkDirectoryContract(t *testing.T, store directory.Store) {
 	t.Helper()
 	mux := http.NewServeMux()
-	directory.Register(mux, store)
+	httpapi.RegisterDirectory(mux, store)
 	for _, fixture := range []struct{ path, create, patch string }{
 		{"patients", `{"recordNumber":"P1","fullName":"Patient","birthDate":"2000-01-01"}`, `{"phone":"123"}`},
 		{"specialties", `{"name":"Therapy"}`, `{"name":"Therapy updated"}`},

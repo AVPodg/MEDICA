@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Brain, CalendarDays, ChevronLeft, ChevronRight, CircleUserRound, Clock3, Eye, HeartPulse, Moon, Search, Stethoscope, Sun, Sunrise, UserRound } from 'lucide-react'
-import type { ClinicData, Slot } from '../data/model'
-import { atClinicTime, currentDay, dateLabel, shiftDay } from '../data/dates'
-import { Button, Empty } from '../shared/ui'
+import type { ClinicData, Slot } from '../../data/model'
+import { atClinicTime, currentDay, dateLabel, shiftDay } from '../../data/dates'
+import { Button, Empty } from '../../shared/ui'
 
 type BookingProps = {
   data: ClinicData

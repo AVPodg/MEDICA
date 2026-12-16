@@ -7,6 +7,7 @@ import (
 
 	"github.com/AVPodg/MEDICA/api/internal/appointments"
 	"github.com/AVPodg/MEDICA/api/internal/directory"
+	"github.com/AVPodg/MEDICA/api/internal/httpapi"
 	"github.com/AVPodg/MEDICA/api/internal/testsupport"
 )
 
@@ -33,8 +34,8 @@ func TestBookingContract(t *testing.T) {
 func checkBookingContract(t *testing.T, store clinicStore) {
 	t.Helper()
 	mux := http.NewServeMux()
-	directory.Register(mux, store)
-	appointments.RegisterAppointments(mux, store)
+	httpapi.RegisterDirectory(mux, store)
+	httpapi.RegisterAppointments(mux, store)
 	testsupport.RequestJSON(t, mux, "POST", "/specialties", `{"name":"Therapy"}`, 201)
 	for id := 1; id <= 2; id++ {
 		patient := fmt.Sprintf(`{"recordNumber":"P%d","fullName":"Patient","birthDate":"2000-01-01"}`, id)

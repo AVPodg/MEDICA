@@ -1,6 +1,6 @@
 package reports
 
-type reportDefinition struct {
+type Definition struct {
 	File     string
 	Columns  []string
 	Order    string
@@ -8,7 +8,7 @@ type reportDefinition struct {
 	Optional []string
 }
 
-var reportDefinitions = map[string]reportDefinition{
+var reportDefinitions = map[string]Definition{
 	"doctor-schedule": {
 		File: "doctor_schedule.sql",
 		Columns: []string{
@@ -132,4 +132,9 @@ var reportDefinitions = map[string]reportDefinition{
 		Required: []string{"specialtyId", "from", "to"},
 		Optional: []string{},
 	},
+}
+
+func Lookup(name string) (Definition, bool) {
+	definition, exists := reportDefinitions[name]
+	return definition, exists
 }

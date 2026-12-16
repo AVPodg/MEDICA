@@ -2,9 +2,8 @@ package directory
 
 import (
 	"errors"
-	"net/http"
+	"slices"
 
-	"github.com/AVPodg/MEDICA/api/internal/httpapi"
 	"github.com/AVPodg/MEDICA/api/internal/validation"
 )
 
@@ -33,10 +32,10 @@ func (input PatientInput) ValidateCreation() string {
 	if input.BirthDate == nil {
 		return "birthDate"
 	}
-	return input.validateChanges()
+	return input.ValidateChanges()
 }
 
-func (input PatientInput) validateChanges() string {
+func (input PatientInput) ValidateChanges() string {
 	if input.RecordNumber != nil && !validation.ValidRequiredText(*input.RecordNumber, 20) {
 		return "recordNumber"
 	}
@@ -68,100 +67,27 @@ func (input PatientInput) ApplyTo(current Patient) Patient {
 	return current
 }
 
-var patientsFields = []string{
-	"recordNumber",
-	"fullName",
-	"birthDate",
-	"phone",
-}
 var PatientsSorts = map[string]string{
 	"id":           "patient_id",
 	"recordNumber": "medical_record_number",
 	"fullName":     "full_name",
 }
 
-func (handler *Handler) listPatients(response http.ResponseWriter, request *http.Request) {
-	options, invalidField := httpapi.ReadListOptions(request, PatientsSorts, []string{"recordNumber", "search"})
-	if invalidField != "" {
-		httpapi.WriteValidationError(response, invalidField)
-		return
-	}
-	page, err := handler.store.ListPatients(request.Context(), options)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, page)
-}
-
-func (handler *Handler) getPatient(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	patient, err := handler.store.GetPatient(request.Context(), id)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, patient)
-}
-
-func (handler *Handler) createPatient(response http.ResponseWriter, request *http.Request) {
-	var input PatientInput
-	if !httpapi.ReadJSON(response, request, &input, patientsFields) {
-		return
-	}
-	if invalidField := input.ValidateCreation(); invalidField != "" {
-		httpapi.WriteValidationError(response, invalidField)
-		return
-	}
-	patient := input.ApplyTo(Patient{})
-	id, err := handler.store.CreatePatient(request.Context(), patient)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusCreated, httpapi.CreatedRecord{ID: id})
-}
-
-func (handler *Handler) updatePatient(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	var input PatientInput
-	if !httpapi.ReadJSON(response, request, &input, patientsFields) {
-		return
-	}
-	if invalidField := input.validateChanges(); invalidField != "" {
-		httpapi.WriteValidationError(response, invalidField)
-		return
-	}
-	patient, err := handler.store.UpdatePatient(request.Context(), id, input)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, patient)
-}
-
-func (handler *Handler) deletePatient(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	if err := handler.store.DeletePatient(request.Context(), id); err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	response.WriteHeader(http.StatusNoContent)
+var patientsFields = []string{
+	"recordNumber",
+	"fullName",
+	"birthDate",
+	"phone",
 }
 
 func (input *PatientInput) UnmarshalJSON(data []byte) error {
 	type patientFields PatientInput
-	if field := httpapi.DecodeObject(data, (*patientFields)(input), patientsFields); field != "" {
+	if field := validation.DecodeObject(data, (*patientFields)(input), patientsFields); field != "" {
 		return errors.New("invalid patient field: " + field)
 	}
 	return nil
+}
+
+func PatientFields() []string {
+	return slices.Clone(patientsFields)
 }

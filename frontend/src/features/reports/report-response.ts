@@ -1,7 +1,7 @@
-import type { ClinicData, ReportId, ReportResult, Status } from './model'
-import { byId, statuses } from './model'
-import { fullTime } from './dates'
-import { reportCatalog } from './reports'
+import type { ClinicData, ReportId, ReportResult, Status } from '../../data/model'
+import { byId, statuses } from '../../data/model'
+import { fullTime } from '../../data/dates'
+import { reportCatalog } from '../../data/reports'
 
 export function presentReport(id: ReportId, result: ReportResult, data: ClinicData): ReportResult {
   const rows = result.rows.map(values => {

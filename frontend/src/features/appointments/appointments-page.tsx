@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
-import type { Appointment, ClinicData, Status } from '../data/model'
-import { statuses } from '../data/model'
-import { currentDay, dateKey, dateLabel, shiftDay } from '../data/dates'
-import { AgendaTable } from '../features/appointments/agenda'
-import { Button, Field, Heading } from '../shared/ui'
+import type { Appointment, ClinicData, Status } from '../../data/model'
+import { statuses } from '../../data/model'
+import { currentDay, dateKey, dateLabel, shiftDay } from '../../data/dates'
+import { AgendaTable } from './agenda'
+import { Button, Field, Heading } from '../../shared/ui'
 
 export function Appointments({ data, day, onDay, clinical, canBook, onBook, onOpen }: {
   data: ClinicData; day: string; onDay: (day: string) => void; clinical: boolean; canBook: boolean

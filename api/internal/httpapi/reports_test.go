@@ -1,4 +1,4 @@
-package reports
+package httpapi
 
 import (
 	"context"
@@ -7,14 +7,16 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/AVPodg/MEDICA/api/internal/reports"
 	"github.com/AVPodg/MEDICA/api/internal/testsupport"
 )
 
-type reportStub struct{ request ReportRequest }
+type reportStub struct{ request reports.ReportRequest }
 
-func (stub *reportStub) QueryReport(_ context.Context, request ReportRequest) (Report, error) {
+func (stub *reportStub) QueryReport(_ context.Context, request reports.ReportRequest) (reports.Report, error) {
 	stub.request = request
-	return Report{Columns: reportDefinitions[request.Name].Columns, Rows: [][]any{{"2030-01-07", int64(1), "Doctor", int64(1), "Therapy", int64(3), int64(2), int64(1), 1.0 / 3, int64(60), int64(1)}}, Total: 1, Limit: request.Limit, Offset: request.Offset}, nil
+	definition, _ := reports.Lookup(request.Name)
+	return reports.Report{Columns: definition.Columns, Rows: [][]any{{"2030-01-07", int64(1), "Doctor", int64(1), "Therapy", int64(3), int64(2), int64(1), 1.0 / 3, int64(60), int64(1)}}, Total: 1, Limit: request.Limit, Offset: request.Offset}, nil
 }
 
 func TestReportParameters(t *testing.T) {
@@ -60,7 +62,7 @@ func TestPostgresReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := NewPostgresReports(database, os.DirFS("../../../db/reports"))
+	source, err := reports.NewPostgresReports(database, os.DirFS("../../../db/reports"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,11 +12,11 @@ import { PatientSearch } from '../features/patients/patient-search'
 import { readPage, readRole, sections } from './navigation'
 import type { Page } from './navigation'
 import { useClinicData } from './useClinicData'
-import { BookingPage } from '../pages/booking'
-import { Dashboard } from '../pages/dashboard'
-import { Appointments } from '../pages/appointments'
-import { DirectoryPage } from '../pages/directory'
-import { ReportsPage } from '../pages/reports'
+import { BookingPage } from '../features/appointments/booking-page'
+import { Dashboard } from './dashboard'
+import { Appointments } from '../features/appointments/appointments-page'
+import { DirectoryPage } from '../features/directory/directory-page'
+import { ReportsPage } from '../features/reports/reports-page'
 
 type Modal = { type: 'booking'; patientId?: number; slot?: Slot } | { type: 'search' } |
   { type: 'patient' | 'appointment' | 'reschedule' | 'cancel' | 'complete'; id: number }

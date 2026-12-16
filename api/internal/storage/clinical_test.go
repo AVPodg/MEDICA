@@ -9,6 +9,7 @@ import (
 
 	"github.com/AVPodg/MEDICA/api/internal/appointments"
 	"github.com/AVPodg/MEDICA/api/internal/directory"
+	"github.com/AVPodg/MEDICA/api/internal/httpapi"
 	"github.com/AVPodg/MEDICA/api/internal/testsupport"
 )
 
@@ -35,8 +36,8 @@ func TestClinicalContract(t *testing.T) {
 		store := NewPostgresStore(database)
 		checkClinicalContract(t, store)
 		mux := http.NewServeMux()
-		appointments.RegisterAppointments(mux, store)
-		appointments.RegisterClinical(mux, store)
+		httpapi.RegisterAppointments(mux, store)
+		httpapi.RegisterClinical(mux, store)
 		created := testsupport.RequestJSON(t, mux, "POST", "/appointments", `{"patientId":1,"doctorId":1,"scheduledAt":"2032-01-01T10:00:00Z","duration":30}`, 201)
 		path := fmt.Sprintf("/appointments/%.0f", created["id"])
 		_, err := database.Exec(`
@@ -61,9 +62,9 @@ func TestClinicalContract(t *testing.T) {
 func checkClinicalContract(t *testing.T, store clinicalTestStore) {
 	t.Helper()
 	mux := http.NewServeMux()
-	directory.Register(mux, store)
-	appointments.RegisterAppointments(mux, store)
-	appointments.RegisterClinical(mux, store)
+	httpapi.RegisterDirectory(mux, store)
+	httpapi.RegisterAppointments(mux, store)
+	httpapi.RegisterClinical(mux, store)
 	legacy := testsupport.RequestJSON(t, mux, "GET", "/appointments/1", "", 200)
 	if legacy["status"] != "completed" || legacy["result"] != nil {
 		t.Fatal(legacy)

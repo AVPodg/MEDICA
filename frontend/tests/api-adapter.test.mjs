@@ -9,7 +9,7 @@ const server = await createServer({
   appType: 'custom',
 })
 const { gateway, isDemo } = await server.ssrLoadModule('/src/data/gateway.ts')
-const { presentReport } = await server.ssrLoadModule('/src/data/report-response.ts')
+const { presentReport } = await server.ssrLoadModule('/src/features/reports/report-response.ts')
 const originalFetch = globalThis.fetch
 
 afterEach(() => { globalThis.fetch = originalFetch })

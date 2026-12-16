@@ -2,11 +2,8 @@ package appointments
 
 import (
 	"context"
-	"io"
-	"net/http"
 
 	"github.com/AVPodg/MEDICA/api/internal/directory"
-	"github.com/AVPodg/MEDICA/api/internal/httpapi"
 	"github.com/AVPodg/MEDICA/api/internal/validation"
 )
 
@@ -75,7 +72,7 @@ type Prescription struct {
 	Instructions string  `json:"instructions"`
 }
 
-func validateVisitTime(scheduledAt string, duration int) string {
+func ValidateVisitTime(scheduledAt string, duration int) string {
 	if !validation.ValidTimestamp(scheduledAt) {
 		return "scheduledAt"
 	}
@@ -85,7 +82,7 @@ func validateVisitTime(scheduledAt string, duration int) string {
 	return ""
 }
 
-func (input BookingRequest) validate() string {
+func (input BookingRequest) Validate() string {
 	if input.PatientID < 1 || input.PatientID > validation.MaximumID {
 		return "patientId"
 	}
@@ -95,10 +92,10 @@ func (input BookingRequest) validate() string {
 	if !validation.ValidOptionalText(input.Complaint, 0) {
 		return "complaint"
 	}
-	return validateVisitTime(input.ScheduledAt, input.Duration)
+	return ValidateVisitTime(input.ScheduledAt, input.Duration)
 }
 
-func (input RegistrationRequest) validate() string {
+func (input RegistrationRequest) Validate() string {
 	if input.Patient == nil {
 		return "patient"
 	}
@@ -111,91 +108,5 @@ func (input RegistrationRequest) validate() string {
 	if !validation.ValidOptionalText(input.Complaint, 0) {
 		return "complaint"
 	}
-	return validateVisitTime(input.ScheduledAt, input.Duration)
-}
-
-type BookingHandler struct{ store BookingStore }
-
-func RegisterAppointments(mux *http.ServeMux, store BookingStore) {
-	handler := &BookingHandler{store: store}
-	mux.HandleFunc("POST /appointments", httpapi.WithRequest(handler.book))
-	mux.HandleFunc("POST /appointments/register-and-book", httpapi.WithRequest(handler.registerAndBook))
-	mux.HandleFunc("POST /appointments/{id}/reschedule", httpapi.WithRequest(handler.reschedule))
-	mux.HandleFunc("POST /appointments/{id}/cancel", httpapi.WithRequest(handler.cancel))
-}
-
-func (handler *BookingHandler) book(response http.ResponseWriter, request *http.Request) {
-	var input BookingRequest
-	fields := []string{"patientId", "doctorId", "scheduledAt", "duration", "complaint"}
-	if !httpapi.ReadJSON(response, request, &input, fields) {
-		return
-	}
-	if field := input.validate(); field != "" {
-		httpapi.WriteValidationError(response, field)
-		return
-	}
-	id, err := handler.store.Book(request.Context(), input)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusCreated, httpapi.CreatedRecord{ID: id})
-}
-
-func (handler *BookingHandler) registerAndBook(response http.ResponseWriter, request *http.Request) {
-	var input RegistrationRequest
-	fields := []string{"patient", "doctorId", "scheduledAt", "duration", "complaint"}
-	if !httpapi.ReadJSON(response, request, &input, fields) {
-		return
-	}
-	if field := input.validate(); field != "" {
-		httpapi.WriteValidationError(response, field)
-		return
-	}
-	result, err := handler.store.RegisterAndBook(request.Context(), input)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusCreated, result)
-}
-
-func (handler *BookingHandler) reschedule(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	var input RescheduleRequest
-	if !httpapi.ReadJSON(response, request, &input, []string{"scheduledAt", "duration"}) {
-		return
-	}
-	if field := validateVisitTime(input.ScheduledAt, input.Duration); field != "" {
-		httpapi.WriteValidationError(response, field)
-		return
-	}
-	appointment, err := handler.store.Reschedule(request.Context(), id, input)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, appointment)
-}
-
-func (handler *BookingHandler) cancel(response http.ResponseWriter, request *http.Request) {
-	id, ok := httpapi.ReadID(response, request)
-	if !ok {
-		return
-	}
-	body := http.MaxBytesReader(response, request.Body, 1)
-	data, err := io.ReadAll(body)
-	if err != nil || len(data) != 0 {
-		httpapi.WriteValidationError(response, "body")
-		return
-	}
-	appointment, err := handler.store.Cancel(request.Context(), id)
-	if err != nil {
-		httpapi.WriteError(response, err)
-		return
-	}
-	httpapi.WriteJSON(response, http.StatusOK, appointment)
+	return ValidateVisitTime(input.ScheduledAt, input.Duration)
 }
