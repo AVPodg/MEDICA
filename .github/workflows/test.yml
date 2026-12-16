@@ -74,8 +74,9 @@ jobs:
       - name: Cache official images with a fallback if Docker Hub is unavailable
         shell: bash
         run: |
-          images=$(awk '$1 == "FROM" { print $2 }' api/Dockerfile Dockerfile.tools frontend/Dockerfile | sort -u)
-          for image in $(docker compose config --format json | jq -r '.services.db.image') $images; do
+          images=$(awk '$1 == "FROM" && $2 ~ /:/ { print $2 }' api/Dockerfile Dockerfile.tools frontend/Dockerfile | sort -u)
+          postgres=$(docker compose config --format json | jq -er '.services.db.image')
+          for image in "$postgres" $images; do
             if docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"; then
               continue
             fi
