@@ -71,6 +71,18 @@ jobs:
             echo "::add-mask::$password"
             echo "DB_${role}_PASSWORD=$password" >> "$GITHUB_ENV"
           done
+      - name: Cache official images with a fallback if Docker Hub is unavailable
+        shell: bash
+        run: |
+          images=$(awk '$1 == "FROM" { print $2 }' api/Dockerfile Dockerfile.tools frontend/Dockerfile | sort -u)
+          for image in $(docker compose config --format json | jq -r '.services.db.image') $images; do
+            if docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"; then
+              continue
+            fi
+            mirror="public.ecr.aws/docker/library/$image"
+            docker pull "$mirror"
+            docker tag "$mirror" "$image"
+          done
       - name: Start PostgreSQL, run migrations and start API
         run: docker compose up --build -d
       - name: Build and verify manual tools
