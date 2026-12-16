@@ -3,8 +3,8 @@ import { ArrowUpRight, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import type { ClinicData, Diagnosis, Directory, Doctor, Patient, Specialty } from '../data/model'
 import { byId } from '../data/model'
 import { dateLabel } from '../data/dates'
-import { PatientFields, readPatient } from '../components/appointment-forms'
-import { ActionForm, Avatar, Button, DataTable, Dialog, Field, Heading, fieldNumber, fieldText } from '../components/ui'
+import { PatientFields, readPatient } from '../features/patients/patient-fields'
+import { ActionForm, Avatar, Button, DataTable, Dialog, Field, Heading, fieldNumber, fieldText } from '../shared/ui'
 import { gateway } from '../data/gateway'
 
 type RecordRow = Patient | Doctor | Specialty | Diagnosis

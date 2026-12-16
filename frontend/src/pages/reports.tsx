@@ -7,7 +7,9 @@ import { atClinicTime, clockTime, currentDay, shiftDay } from '../data/dates'
 import { gateway, isDemo } from '../data/gateway'
 import { reportCatalog } from '../data/reports'
 import { presentReport } from '../data/report-response'
-import { Alert, Button, DataTable, Empty, Field, Heading, fieldNumber, fieldText } from '../components/ui'
+import { DiagnosisChart } from '../features/reports/diagnosis-chart'
+import { saveCsv } from '../features/reports/export-csv'
+import { Alert, Button, DataTable, Empty, Field, Heading, fieldNumber, fieldText } from '../shared/ui'
 
 const icons = {
   'weekly-workload': ChartNoAxesCombined, 'monthly-diagnoses': TrendingUp,
@@ -153,35 +155,4 @@ function ReportWorkspace({ reportId, data }: { reportId: ReportId; data: ClinicD
       </div>}
     </div> : <Empty title={busy ? 'Формируем отчёт' : 'Результаты появятся здесь'} body={busy ? 'Подождите завершения запроса.' : 'Установите нужные фильтры и сформируйте отчёт.'} />}
   </section>
-}
-
-function DiagnosisChart({ result }: { result: ReportResult }) {
-  const codes = [...new Set(result.rows.map(row => String(row[1])))]
-  const [code, setCode] = useState(codes[0])
-  const entries = result.rows.filter(row => row[1] === code).map(row => ({ month: String(row[0]), count: Number(row[3]) }))
-  const maximum = Math.max(1, ...entries.map(entry => entry.count))
-  return <div className="report-chart">
-    <Field label="Диагноз на графике текущей страницы"><select value={code} onChange={event => setCode(event.target.value)}>{codes.map(item => <option key={item}>{item}</option>)}</select></Field>
-    <div className="bar-chart" aria-label={'Визиты по месяцам · ' + code}>
-      {entries.map(entry => <div key={entry.month} className="chart-column">
-        <strong>{entry.count}</strong>
-        <div className="chart-bar" style={{ height: Math.max(3, entry.count / maximum * 78) }} />
-        <small>{entry.month}</small>
-      </div>)}
-    </div>
-  </div>
-}
-
-function saveCsv(reportId: ReportId, result: ReportResult) {
-  const lines = [result.columns, ...result.rows].map(row => row.map(value => {
-    const cell = String(value ?? '')
-    const safeCell = typeof value === 'string' && /^[\s]*[=+@-]/.test(cell) ? "'" + cell : cell
-    return '"' + safeCell.replaceAll('"', '""') + '"'
-  }).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob(['\ufeff', lines], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = reportId + '.csv'
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

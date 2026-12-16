@@ -3,8 +3,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-re
 import type { Appointment, ClinicData, Status } from '../data/model'
 import { statuses } from '../data/model'
 import { currentDay, dateKey, dateLabel, shiftDay } from '../data/dates'
-import { AgendaTable } from '../components/agenda'
-import { Button, Field, Heading } from '../components/ui'
+import { AgendaTable } from '../features/appointments/agenda'
+import { Button, Field, Heading } from '../shared/ui'
 
 export function Appointments({ data, day, onDay, clinical, canBook, onBook, onOpen }: {
   data: ClinicData; day: string; onDay: (day: string) => void; clinical: boolean; canBook: boolean

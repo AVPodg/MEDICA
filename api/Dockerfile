@@ -2,13 +2,13 @@ FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY main.go .
 COPY internal/ ./internal/
+COPY cmd/api/ ./cmd/api/
 COPY cmd/migrate/ ./cmd/migrate/
 COPY cmd/data/ ./cmd/data/
 COPY cmd/benchmark/ ./cmd/benchmark/
 COPY cmd/history/ ./cmd/history/
-RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-api .
+RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-api ./cmd/api
 RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-migrate ./cmd/migrate
 RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-data ./cmd/data
 RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-benchmark ./cmd/benchmark

@@ -1,6 +1,11 @@
 package directory
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/AVPodg/MEDICA/api/internal/httpapi"
+	"github.com/AVPodg/MEDICA/api/internal/validation"
+)
 
 type Doctor struct {
 	ID            int64  `json:"id"`
@@ -17,7 +22,7 @@ type DoctorInput struct {
 	Active        *bool   `json:"active"`
 }
 
-func (input DoctorInput) validateCreation() string {
+func (input DoctorInput) ValidateCreation() string {
 	if input.FullName == nil {
 		return "fullName"
 	}
@@ -31,19 +36,19 @@ func (input DoctorInput) validateCreation() string {
 }
 
 func (input DoctorInput) validateChanges() string {
-	if input.FullName != nil && !validRequiredText(*input.FullName, 0) {
+	if input.FullName != nil && !validation.ValidRequiredText(*input.FullName, 0) {
 		return "fullName"
 	}
-	if input.LicenseNumber != nil && !validRequiredText(*input.LicenseNumber, 30) {
+	if input.LicenseNumber != nil && !validation.ValidRequiredText(*input.LicenseNumber, 30) {
 		return "licenseNumber"
 	}
-	if input.SpecialtyID != nil && (*input.SpecialtyID < 1 || *input.SpecialtyID > maximumID) {
+	if input.SpecialtyID != nil && (*input.SpecialtyID < 1 || *input.SpecialtyID > validation.MaximumID) {
 		return "specialtyId"
 	}
 	return ""
 }
 
-func (input DoctorInput) applyTo(current Doctor) Doctor {
+func (input DoctorInput) ApplyTo(current Doctor) Doctor {
 	if input.FullName != nil {
 		current.FullName = *input.FullName
 	}
@@ -65,85 +70,85 @@ var doctorsFields = []string{
 	"specialtyId",
 	"active",
 }
-var doctorsSorts = map[string]string{
+var DoctorsSorts = map[string]string{
 	"id":            "doctor_id",
 	"fullName":      "full_name",
 	"licenseNumber": "license_number",
 }
 
 func (handler *Handler) listDoctors(response http.ResponseWriter, request *http.Request) {
-	options, invalidField := readListOptions(request, doctorsSorts, []string{"specialtyId", "active", "search"})
+	options, invalidField := httpapi.ReadListOptions(request, DoctorsSorts, []string{"specialtyId", "active", "search"})
 	if invalidField != "" {
-		writeValidationError(response, invalidField)
+		httpapi.WriteValidationError(response, invalidField)
 		return
 	}
 	page, err := handler.store.ListDoctors(request.Context(), options)
 	if err != nil {
-		writeError(response, err)
+		httpapi.WriteError(response, err)
 		return
 	}
-	writeJSON(response, http.StatusOK, page)
+	httpapi.WriteJSON(response, http.StatusOK, page)
 }
 
 func (handler *Handler) getDoctor(response http.ResponseWriter, request *http.Request) {
-	id, ok := readID(response, request)
+	id, ok := httpapi.ReadID(response, request)
 	if !ok {
 		return
 	}
 	doctor, err := handler.store.GetDoctor(request.Context(), id)
 	if err != nil {
-		writeError(response, err)
+		httpapi.WriteError(response, err)
 		return
 	}
-	writeJSON(response, http.StatusOK, doctor)
+	httpapi.WriteJSON(response, http.StatusOK, doctor)
 }
 
 func (handler *Handler) createDoctor(response http.ResponseWriter, request *http.Request) {
 	var input DoctorInput
-	if !readJSON(response, request, &input, doctorsFields) {
+	if !httpapi.ReadJSON(response, request, &input, doctorsFields) {
 		return
 	}
-	if invalidField := input.validateCreation(); invalidField != "" {
-		writeValidationError(response, invalidField)
+	if invalidField := input.ValidateCreation(); invalidField != "" {
+		httpapi.WriteValidationError(response, invalidField)
 		return
 	}
-	doctor := input.applyTo(Doctor{Active: true})
+	doctor := input.ApplyTo(Doctor{Active: true})
 	id, err := handler.store.CreateDoctor(request.Context(), doctor)
 	if err != nil {
-		writeError(response, err)
+		httpapi.WriteError(response, err)
 		return
 	}
-	writeJSON(response, http.StatusCreated, createdRecord{ID: id})
+	httpapi.WriteJSON(response, http.StatusCreated, httpapi.CreatedRecord{ID: id})
 }
 
 func (handler *Handler) updateDoctor(response http.ResponseWriter, request *http.Request) {
-	id, ok := readID(response, request)
+	id, ok := httpapi.ReadID(response, request)
 	if !ok {
 		return
 	}
 	var input DoctorInput
-	if !readJSON(response, request, &input, doctorsFields) {
+	if !httpapi.ReadJSON(response, request, &input, doctorsFields) {
 		return
 	}
 	if invalidField := input.validateChanges(); invalidField != "" {
-		writeValidationError(response, invalidField)
+		httpapi.WriteValidationError(response, invalidField)
 		return
 	}
 	doctor, err := handler.store.UpdateDoctor(request.Context(), id, input)
 	if err != nil {
-		writeError(response, err)
+		httpapi.WriteError(response, err)
 		return
 	}
-	writeJSON(response, http.StatusOK, doctor)
+	httpapi.WriteJSON(response, http.StatusOK, doctor)
 }
 
 func (handler *Handler) deleteDoctor(response http.ResponseWriter, request *http.Request) {
-	id, ok := readID(response, request)
+	id, ok := httpapi.ReadID(response, request)
 	if !ok {
 		return
 	}
 	if err := handler.store.DeleteDoctor(request.Context(), id); err != nil {
-		writeError(response, err)
+		httpapi.WriteError(response, err)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)

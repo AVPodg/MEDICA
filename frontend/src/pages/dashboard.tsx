@@ -1,8 +1,8 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck, CalendarDays, CalendarX, ChartNoAxesCombined, Clock3, Plus, Stethoscope, UsersRound } from 'lucide-react'
 import type { ClinicData, Role } from '../data/model'
 import { currentDay, dateKey, dateLabel } from '../data/dates'
-import { AgendaTable } from '../components/agenda'
-import { Button } from '../components/ui'
+import { AgendaTable } from '../features/appointments/agenda'
+import { Button } from '../shared/ui'
 
 export function Dashboard({ data, role, onBook, onSchedule, onPatients, onClinical, onReports, onOpen }: {
   data: ClinicData; role: Role; onBook: () => void; onSchedule: () => void; onPatients: () => void
