@@ -1,0 +1,1 @@
+REFRESH MATERIALIZED VIEW weekly_doctor_workload;

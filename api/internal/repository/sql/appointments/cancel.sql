@@ -1,0 +1,1 @@
+SELECT cancel($1)

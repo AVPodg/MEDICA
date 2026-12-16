@@ -1,2 +1,6 @@
 .env
-/data/generated/
+/tests/data/generated/
+/tests/benchmark/results/*
+!/tests/benchmark/results/performance/
+/tests/load/results/
+/db/history/results/*/

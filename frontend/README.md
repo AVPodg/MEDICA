@@ -27,8 +27,8 @@ docker compose --profile web stop
 Для интерфейса используйте небольшой набор из этапа 08. Если база пустая, создайте новый набор и загрузите его:
 
 ```powershell
-docker compose run --build --rm --no-deps data generate -out /data/generated/web -count 1000 -seed 42
-docker compose run --rm data load -dir /data/generated/web
+docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps data generate -out /data/generated/web -count 1000 -seed 42
+docker compose -f compose.yml -f compose.tools.yml run --rm data load -dir /data/generated/web
 ```
 
 Каталог генерации должен быть новым или пустым. Повторно загружать ту же партию не нужно: ограничения базы отклонят дубликаты. [Формат CSV и устройство загрузчика](../docs/test-data.md).

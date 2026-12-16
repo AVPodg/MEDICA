@@ -16,60 +16,6 @@ services:
       timeout: 5s
       retries: 3
 
-  verify:
-    profiles: ["tools"]
-    build:
-      context: ./api
-      target: build
-    working_dir: /workspace/api
-    volumes:
-      - .:/workspace:ro
-    environment:
-      MEDICA_TEST_POSTGRES: "1"
-      PGHOST: ${DB_HOST:-db}
-      PGPORT: "${DB_PORT:-5432}"
-      PGDATABASE: ${TEST_DB_NAME:-medica_test}
-      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
-      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
-      PGSSLMODE: disable
-      DB_APP_USER: ${DB_APP_USER:-medica_app}
-      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
-    command: ["go", "test", "-count=1", "-v", "./..."]
-
-  benchmark:
-    profiles: ["tools"]
-    build:
-      context: ./api
-      target: benchmark
-    volumes:
-      - ./db/reports:/reports:ro
-      - ./db/migrations:/migrations:ro
-      - ./docs/stage09/results:/results
-    environment:
-      PGHOST: ${DB_HOST:-db}
-      PGPORT: "${DB_PORT:-5432}"
-      PGDATABASE: ${BENCHMARK_DB_NAME:-medica_load}
-      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
-      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
-      PGSSLMODE: disable
-
-  history:
-    profiles: ["tools"]
-    build:
-      context: ./api
-      target: history
-    volumes:
-      - ./db/history:/history:ro
-      - ./db/migrations:/migrations:ro
-    environment:
-      PGHOST: ${DB_HOST:-db}
-      PGPORT: "${DB_PORT:-5432}"
-      PGDATABASE: ${HISTORY_DB_NAME:-medica_history}
-      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
-      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
-      PGSSLMODE: disable
-      DB_APP_USER: ${DB_APP_USER:-medica_app}
-
   db:
     image: postgres:17
     command: ["postgres", "-c", "timezone=Europe/Moscow"]
@@ -94,7 +40,8 @@ services:
 
   migrate:
     build:
-      context: ./api
+      context: .
+      dockerfile: Dockerfile.tools
       target: migrate
     depends_on:
       db:
@@ -111,25 +58,6 @@ services:
     volumes:
       - ./db/migrations:/migrations:ro
 
-  data:
-    profiles: ["tools"]
-    build:
-      context: ./api
-      target: data
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    volumes:
-      - ./data:/data
-    environment:
-      PGHOST: ${DB_HOST:-db}
-      PGPORT: "${DB_PORT:-5432}"
-      PGDATABASE: ${DB_NAME-medica}
-      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
-      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
-      PGSSLMODE: disable
-      PGCONNECT_TIMEOUT: "5"
-
   api:
     build: ./api
     depends_on:
@@ -139,6 +67,12 @@ services:
       - ./db/reports:/reports:ro
     environment:
       MEDICA_REPORTS_DIR: /reports
+      MEDICA_DATABASE_DSN: ${MEDICA_DATABASE_DSN:-}
+      MEDICA_DB_MAX_OPEN_CONNECTIONS: "${MEDICA_DB_MAX_OPEN_CONNECTIONS:-5}"
+      MEDICA_HTTP_READ_TIMEOUT: ${MEDICA_HTTP_READ_TIMEOUT:-10s}
+      MEDICA_HTTP_WRITE_TIMEOUT: ${MEDICA_HTTP_WRITE_TIMEOUT:-15s}
+      MEDICA_HTTP_IDLE_TIMEOUT: ${MEDICA_HTTP_IDLE_TIMEOUT:-60s}
+      MEDICA_HTTP_READ_HEADER_TIMEOUT: ${MEDICA_HTTP_READ_HEADER_TIMEOUT:-5s}
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
       PGDATABASE: ${DB_NAME-medica}

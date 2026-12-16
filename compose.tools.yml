@@ -1,0 +1,88 @@
+services:
+  verify:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tools
+      target: go-tools
+    working_dir: /workspace/tests
+    volumes:
+      - .:/workspace:ro
+    environment:
+      MEDICA_TEST_POSTGRES: "1"
+      MEDICA_TEST_HISTORY: "1"
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${TEST_DB_NAME:-medica_test}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      DB_APP_USER: ${DB_APP_USER:-medica_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
+    command: ["go", "test", "-count=1", "-v", "./integration/db"]
+
+  benchmark:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tools
+      target: benchmark
+    volumes:
+      - ./db/reports:/reports:ro
+      - ./db/migrations:/migrations:ro
+      - ./tests/benchmark/results:/results
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${BENCHMARK_DB_NAME:-medica_load}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+
+  history:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tools
+      target: history
+    volumes:
+      - ./db/history/results:/results
+      - ./db/migrations:/migrations:ro
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${HISTORY_DB_NAME:-medica_history}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      DB_APP_USER: ${DB_APP_USER:-medica_app}
+
+  load:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tools
+      target: load
+    volumes:
+      - ./tests/load/results:/results
+
+  data:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tools
+      target: data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./tests/data/example:/data/example:ro
+      - ./tests/data/generated:/data/generated
+    environment:
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: "${DB_PORT:-5432}"
+      PGDATABASE: ${DB_NAME-medica}
+      PGUSER: ${DB_MIGRATION_USER:-medica_migrator}
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD}
+      PGSSLMODE: disable
+      PGCONNECT_TIMEOUT: "5"

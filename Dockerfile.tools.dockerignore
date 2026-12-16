@@ -1,0 +1,6 @@
+*
+!db/
+!tests/
+**/results/
+**/generated/
+**/node_modules/

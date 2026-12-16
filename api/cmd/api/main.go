@@ -1,7 +1,13 @@
 package main
 
-import "github.com/AVPodg/MEDICA/api/internal/app"
+import (
+	"log"
+
+	"github.com/AVPodg/MEDICA/api/internal/app"
+)
 
 func main() {
-	app.Run()
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
 }
