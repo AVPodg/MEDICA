@@ -50,7 +50,7 @@ POST `/appointments/{id}/close` принимает conclusion, diagnoses и pres
 
 ## Где читать код и SQL
 
-В [appointments/clinical.go](../api/internal/appointments/clinical.go) находятся тип запроса и проверки. Маршруты собраны в [httpapi/routes.go](../api/internal/httpapi/routes.go), обработчики приёмов в [httpapi/clinical.go](../api/internal/httpapi/clinical.go). [Адаптеры в storage](../api/internal/storage/) читают клинические данные и сохраняют результаты визита. В [reports](../api/internal/reports/) находятся определения восьми отчётов и выполнение запросов. HTTP-обработчик отчётов находится в [httpapi/reports.go](../api/internal/httpapi/reports.go).
+Тип запроса и правила значений находятся в [model/clinical.go](../api/internal/model/clinical.go). Маршруты собраны в [handler/routes.go](../api/internal/handler/routes.go). Обработчик вызывает [service/clinical.go](../api/internal/service/clinical.go), сервис проверяет данные и передаёт операцию в [repository/clinical_postgres.go](../api/internal/repository/clinical_postgres.go). Для отчётов используется такой же путь через `handler/reports.go`, `service/reports.go` и `repository/reports_postgres.go`. Определения параметров отчётов находятся в сервисе, SQL-файлы, столбцы и порядок выдачи — в репозитории.
 
 SQL хранится в `db/reports`, без второй копии запросов в Go. Compose подключает каталог как `/reports` только для чтения. Для запуска Go вне Compose по умолчанию используется `../db/reports` относительно рабочей папки api. Путь можно задать переменной MEDICA_REPORTS_DIR. Отсутствие нужного SQL-файла обнаруживается при запуске API.
 

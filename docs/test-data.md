@@ -1,6 +1,6 @@
 # 08.1–08.2. Тестовые данные и загрузка партии
 
-Инструмент состоит из трёх команд: `generate` создаёт CSV, `check` проверяет их без подключения к БД, `load` загружает всю партию одной транзакцией. Код находится в `api/internal/dataset`, вход в программу — `api/cmd/data/main.go`.
+Тестовый пакет подготовки данных поддерживает три ручные команды: `generate` создаёт CSV, `check` проверяет их без подключения к БД, `load` загружает всю партию одной транзакцией. Код находится в `api/tests/data`, ручной тест — `api/tests/data/command_test.go`.
 
 ## Какие файлы используются
 
@@ -15,22 +15,22 @@
 
 Партия самодостаточна: ссылки ведут на ключи из её файлов. Например, P1 обозначает пациента внутри CSV. При загрузке PostgreSQL назначает настоящий patient_id, а программа сохраняет соответствие P1 → patient_id. Значения ID вручную не задаются.
 
-Файлы имеют заголовок, кодировку UTF-8 и разделитель-запятую. Числа записываются с точкой, время — в RFC 3339 со смещением или Z. Минимальный пример из шести небольших файлов находится в `data/example`.
+Файлы имеют заголовок, кодировку UTF-8 и разделитель-запятую. Числа записываются с точкой, время — в RFC 3339 со смещением или Z. Минимальный пример из шести небольших файлов находится в `api/tests/data/example`.
 
 ## Сгенерировать и проверить два набора
 
 Команды выполняются из корня проекта после настройки `.env` по README. Для генерации и проверки работающая БД не нужна:
 
 ```sh
-docker compose run --build --rm --no-deps data check -dir /data/example
-docker compose run --rm --no-deps data generate -out /data/generated/small -count 1000 -seed 42
-docker compose run --rm --no-deps data generate -out /data/generated/large -count 100000 -seed 42
-docker compose run --rm --no-deps data check -dir /data/generated/large
+docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps data check -dir /data/example
+docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps data generate -out /data/generated/small -count 1000 -seed 42
+docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps data generate -out /data/generated/large -count 100000 -seed 42
+docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps data check -dir /data/generated/large
 ```
 
-Каталог назначения должен быть новым или пустым. Для повторной генерации выберите другую папку: одинаковые count и seed дадут побайтово одинаковые CSV и summary.json. Сгенерированные файлы находятся в `data/generated` и исключены из Git.
+Каталог назначения должен быть новым или пустым. Для повторной генерации выберите другую папку: одинаковые count и seed дадут побайтово одинаковые CSV и summary.json. Сгенерированные файлы находятся в `api/tests/data/generated` и исключены из Git.
 
-При запуске без Docker из каталога api используются те же аргументы: `go run ./cmd/data generate -out ../data/generated/another -count 1000 -seed 42`.
+При запуске без Docker из каталога api используются те же аргументы: `go test -count=1 -v ./tests/data -run '^TestDataCommand$' -args generate -out ./tests/data/generated/another -count 1000 -seed 42`.
 
 | Набор | Приёмов | Пациентов | Основных диагнозов визита | Заключений | Назначений | Операционных строк |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -51,11 +51,11 @@ Seed меняет синтетические ФИО, даты рождения �
 docker compose up -d --build
 docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_demo
 docker compose run --rm -e PGDATABASE=medica_demo migrate
-docker compose run --rm -e PGDATABASE=medica_demo data load -dir /data/generated/small
+docker compose -f compose.yml -f compose.tools.yml run --rm -e PGDATABASE=medica_demo data load -dir /data/generated/small
 
 docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_load
 docker compose run --rm -e PGDATABASE=medica_load migrate
-docker compose run --rm -e PGDATABASE=medica_load data load -dir /data/generated/large
+docker compose -f compose.yml -f compose.tools.yml run --rm -e PGDATABASE=medica_load data load -dir /data/generated/large
 ```
 
 Малый и большой наборы загружаются в разные базы: их номера карт и справочники совпадают. Повторная загрузка в ту же БД возвращает конфликт уникальности и не сохраняет часть партии. Существующие данные не удаляются.
@@ -84,8 +84,12 @@ docker compose exec -T db psql -U medica_migrator -d medica_load -c "SELECT stat
 4. Одна партия — одна транзакция: либо сохраняется всё, либо ничего.
 5. Количества сверяются с фактическим приростом строк в одном снимке, после чего обновляется недельная сводка.
 
-Удобный порядок чтения кода: `generate.go` → `read.go` → `validate.go` → `import.go`. Структуры перечислены в `model.go`. Комментарии в код не добавлены.
+Подготовка данных реализована в файлах `*_helpers_test.go`. Ручной запуск описан в `command_test.go`, проверки генерации — в `generate_test.go`, загрузки и отката — в `integration_test.go`. Комментарии в код не добавлены.
 
 ## Автоматические проверки
 
-Из api выполните `go test -count=1 -v ./internal/dataset`. Проверяются идентичность файлов, влияние seed, большой набор, длительности и интервалы. С MEDICA_TEST_POSTGRES=1 и PG* отдельной тестовой базы дополнительно проверяются последняя строка с неверным форматом или ссылкой, SQL-конфликт в последней строке, полный откат и успешная загрузка после исправления. Тест работает в собственной схеме и сохраняет исходные контрольные данные. Эти проверки включены в общий MEDICA tests на GitHub Actions.
+Из api выполните `go test -count=1 -v ./tests/data`. Проверяются идентичность файлов, влияние seed, большой набор, длительности и интервалы. С MEDICA_TEST_POSTGRES=1 и PG* отдельной тестовой базы дополнительно проверяются последняя строка с неверным форматом или ссылкой, SQL-конфликт в последней строке, полный откат и успешная загрузка после исправления. Тест работает в собственной схеме и сохраняет исходные контрольные данные. Эти проверки включены в общий MEDICA tests на GitHub Actions.
+
+Большой набор можно проверить отдельным запуском из `api/`: `go test -count=1 -run '^TestLargeGeneratedDataset$' ./tests/data`.
+
+SQL загрузки партии находится в `api/tests/data/sql/` и подключается через `go:embed`. Собственное окружение PostgreSQL запускается командой `docker compose -f api/tests/data/compose.yml up --build --abort-on-container-exit --exit-code-from test`. После проверки выполните `docker compose -f api/tests/data/compose.yml down`.

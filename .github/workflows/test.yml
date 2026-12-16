@@ -62,6 +62,15 @@ jobs:
           done
       - name: Start PostgreSQL, run migrations and start API
         run: docker compose up --build -d
+      - name: Build and verify manual tools
+        run: |
+          docker compose -f compose.yml -f compose.tools.yml build data benchmark history
+          docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps data check -dir /data/example
+      - name: Test data preparation in its own PostgreSQL environment
+        run: docker compose -f api/tests/data/compose.yml up --build --abort-on-container-exit --exit-code-from test
+      - name: Clean up data test environment
+        if: always()
+        run: docker compose -f api/tests/data/compose.yml down
       - name: Create isolated database for integration tests
         run: docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_test
       - name: Test Go packages under the migration role
@@ -89,7 +98,7 @@ jobs:
           PGUSER: medica_migrator
           PGPASSWORD: ${{ env.DB_MIGRATION_PASSWORD }}
           PGSSLMODE: disable
-        run: go test -count=1 -v ./cmd/history
+        run: go test -count=1 -v ./tools/history/internal/runner
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
