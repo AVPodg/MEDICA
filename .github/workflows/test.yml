@@ -52,7 +52,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26'
-          cache-dependency-path: api/go.sum
+          cache-dependency-path: |
+            api/go.sum
+            db/go.sum
+            tests/go.sum
+      - name: Vet and test three modules
+        run: |
+          for module in api db tests; do
+            go -C "$module" vet ./...
+          done
+          MEDICA_TEST_POSTGRES=1 go -C api test -count=1 ./...
+          go -C db test -count=1 ./...
+          go -C tests test -count=1 ./data ./benchmark ./load
       - name: Generate temporary database passwords
         run: |
           for role in ADMIN APP MIGRATION; do
@@ -64,17 +75,17 @@ jobs:
         run: docker compose up --build -d
       - name: Build and verify manual tools
         run: |
-          docker compose -f compose.yml -f compose.tools.yml build data benchmark history
+          docker compose -f compose.yml -f compose.tools.yml build data benchmark history load verify
           docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps data check -dir /data/example
       - name: Test data preparation in its own PostgreSQL environment
-        run: docker compose -f api/tests/data/compose.yml up --build --abort-on-container-exit --exit-code-from test
+        run: docker compose -p medica-data-tests -f tests/data/compose.yml up --build --abort-on-container-exit --exit-code-from test
       - name: Clean up data test environment
         if: always()
-        run: docker compose -f api/tests/data/compose.yml down
+        run: docker compose -p medica-data-tests -f tests/data/compose.yml down
       - name: Create isolated database for integration tests
         run: docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_test
       - name: Test Go packages under the migration role
-        working-directory: api
+        working-directory: tests
         env:
           MEDICA_TEST_POSTGRES: '1'
           PGHOST: 127.0.0.1
@@ -83,14 +94,15 @@ jobs:
           PGPASSWORD: ${{ env.DB_MIGRATION_PASSWORD }}
           PGSSLMODE: disable
         run: |
-          go vet ./...
-          go test -count=1 -v ./...
+          set -o pipefail
+          go test -count=1 -v ./integration/db -skip '^TestHistory' | tee "$RUNNER_TEMP/db.log"
+          if grep -q '^--- SKIP' "$RUNNER_TEMP/db.log"; then exit 1; fi
       - name: Check database schema and API recovery
         run: bash tests/ci/check-compose.sh
       - name: Create isolated database for history upgrade tests
         run: docker compose exec -T db createdb -U postgres --owner=medica_migrator medica_history_test
       - name: Verify preserved Lab2 history and rollback on conflict
-        working-directory: api
+        working-directory: tests
         env:
           MEDICA_TEST_HISTORY: '1'
           PGHOST: 127.0.0.1
@@ -98,10 +110,15 @@ jobs:
           PGUSER: medica_migrator
           PGPASSWORD: ${{ env.DB_MIGRATION_PASSWORD }}
           PGSSLMODE: disable
-        run: go test -count=1 -v ./tools/history/internal/runner
+        run: |
+          set -o pipefail
+          go test -count=1 -v ./integration/db -run '^TestHistory' | tee "$RUNNER_TEMP/history.log"
+          if grep -q '^--- SKIP' "$RUNNER_TEMP/history.log"; then exit 1; fi
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Run HTTP contracts on an isolated server
+        run: MEDICA_DATABASE_DSN=postgres://invalid.invalid/foreign node tests/integration/http.mjs
       - name: Verify the three workflows on a separate web stack
         run: node tests/acceptance.mjs
       - name: Show logs on failure

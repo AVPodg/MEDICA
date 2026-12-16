@@ -57,7 +57,7 @@ func (options AppointmentOptions) Validate() string {
 	if (options.From == nil) != (options.To == nil) {
 		return "from"
 	}
-	if options.From != nil && (options.From.IsZero() || options.To.IsZero() || !options.From.Before(*options.To)) {
+	if options.From != nil && !options.From.Before(*options.To) {
 		return "to"
 	}
 	return ""

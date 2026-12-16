@@ -8,7 +8,7 @@ import (
 )
 
 type doctorRepository struct {
-	DirectoryRepository
+	DoctorRepository
 	created model.Doctor
 }
 
@@ -30,7 +30,7 @@ func TestCreateDoctorPreservesDefaultAndExplicitActiveState(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			repository := &doctorRepository{}
-			id, err := NewDirectory(repository).CreateDoctor(context.Background(), model.DoctorInput{
+			id, err := (&Directory{Doctors: repository}).CreateDoctor(context.Background(), model.DoctorInput{
 				FullName: &name, LicenseNumber: &license, SpecialtyID: &specialty, Active: test.active,
 			})
 			if err != nil || id != 7 || repository.created.Active != test.expected {

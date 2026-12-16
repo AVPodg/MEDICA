@@ -40,8 +40,8 @@ services:
 
   migrate:
     build:
-      context: ./api
-      dockerfile: tools/Dockerfile
+      context: .
+      dockerfile: Dockerfile.tools
       target: migrate
     depends_on:
       db:

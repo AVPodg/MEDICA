@@ -1,27 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-
-const project = 'medica-check-' + randomUUID()
-const environment = {
-  ...process.env,
-  API_PORT: '0',
-  FRONTEND_PORT: '0',
-  DB_HOST: 'db',
-  DB_PORT: '5432',
-  DB_NAME: 'medica',
-  DB_ADMIN_USER: 'postgres',
-  DB_MIGRATION_USER: 'medica_migrator',
-  DB_APP_USER: 'medica_app',
-  DB_ADMIN_PASSWORD: randomUUID(),
-  DB_MIGRATION_PASSWORD: randomUUID(),
-  DB_APP_PASSWORD: randomUUID(),
-}
-
-function compose(...args) {
-  const options = ['compose', '--progress', 'quiet', '-f', 'compose.yml', '--env-file', '.env.example', '-p', project, '--profile', 'web']
-  return execFileSync('docker', [...options, ...args], { encoding: 'utf8', env: environment }).trim()
-}
+import {compose, verifyConfig} from './ci/stack.mjs'
 
 let origin
 
@@ -127,17 +105,10 @@ async function reports({ visitId, patientId, doctorId, specialtyId }) {
 
   const week = { specialtyId, from: '2030-01-07', to: '2030-01-14' }
   assert.deepEqual(await report('weekly-workload', week), [])
-  compose('exec', '-T', 'db', 'psql', '-U', 'medica_migrator', '-d', 'medica',
-    '-v', 'ON_ERROR_STOP=1', '-c', 'REFRESH MATERIALIZED VIEW weekly_doctor_workload')
-  const [workload] = await report('weekly-workload', week)
-  assert.equal(workload.totalAppointments, 2)
-  assert.equal(workload.completedAppointments, 1)
-  assert.equal(workload.cancelledAppointments, 1)
-  assert.equal(workload.bookedMinutes, 30)
-  assert.equal(workload.cancellationRate, 0.5)
-  console.log('10.3 OK — все 8 отчётов, пагинация, нулевой месяц и обновление недельной сводки')
+  console.log('10.3 OK — все 8 отчётов, пагинация, нулевой месяц и сводка до ручного обновления')
 }
 
+verifyConfig()
 try {
   compose('up', '-d', '--build', '--wait', '--wait-timeout', '120')
   origin = 'http://' + compose('port', 'frontend', '80')

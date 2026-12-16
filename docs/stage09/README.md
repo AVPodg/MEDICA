@@ -4,7 +4,7 @@
 
 ## 09.1. Конкурентная запись в двух сеансах
 
-Код: `api/tests/audit/transactions_test.go`, тест `TestStage09ConcurrentBooking`. [Протокол запуска](results/transactions.txt).
+Код: `tests/integration/db/transactions_test.go`, тест `TestStage09ConcurrentBooking`. [Протокол запуска](results/transactions.txt).
 
 Проверяемая аномалия — двойное резервирование одного ресурса. При обычном READ COMMITTED два сеанса могут одновременно прочитать «время свободно», поскольку ещё не видят незавершённых изменений друг друга. Поэтому предварительного SELECT в приложении недостаточно. Два ограничения EXCLUDE из миграции 002 проверяют пересечение интервалов в самой БД: отдельно для врача и пациента. Дополнительный SERIALIZABLE для этой задачи не требуется.
 
@@ -36,7 +36,7 @@
 ```powershell
 docker compose up -d db
 docker compose exec db createdb -U postgres --owner=medica_migrator medica_stage09_test
-docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_test verify go test -count=1 -v ./tests/audit -run TestStage09
+docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_test verify go test -count=1 -v ./integration/db -run TestStage09
 ```
 
 Для всего набора Go-проверок:
@@ -50,7 +50,7 @@ docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps -e PGDATAB
 
 ## 09.3. Сравнение трёх запросов
 
-Код: `api/tools/benchmark/`. SQL берётся из действующих файлов `db/reports`, поэтому измеряется именно логика серверных отчётов.
+Код: `tests/benchmark/`. SQL берётся из действующих файлов `db/reports`, поэтому измеряется именно логика серверных отчётов.
 
 | Запрос | Что ограничивает исходный план | Добавленный индекс |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps -e PGDATAB
 
 Индексы устанавливает миграция 015; обратная миграция удаляет только эти три индекса. Тексты и семантика отчётов не меняются. Третий индекс частичный: запланированные и отменённые приёмы в него не входят. При закрытии приёма этот индекс нужно пополнить.
 
-В [сохранённом эксперименте](../../api/tools/benchmark/results/performance/comparison.md) использованы 100 000 приёмов, 2 000 пациентов и 30 000 назначений из генератора этапа 08, seed 42. Все 252 000 операционных строк действительно загружены в отдельную базу. В ней есть 60 000 завершённых, 20 000 отменённых и 20 000 запланированных приёмов.
+В [сохранённом эксперименте](../../tests/benchmark/results/performance/comparison.md) использованы 100 000 приёмов, 2 000 пациентов и 30 000 назначений из генератора этапа 08, seed 42. Все 252 000 операционных строк действительно загружены в отдельную базу. В ней есть 60 000 завершённых, 20 000 отменённых и 20 000 запланированных приёмов.
 
 Методика: один набор данных и одни параметры; ANALYZE; один прогрев и пять измерений в каждой фазе; сравнение медиан Execution Time. Включён EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON). Сервер и ОС не перезапускались, кеш прогрет. Планировщик сам выбирает индексы: отключения Seq Scan и других способов выполнения нет. Полные планы всех пяти запусков каждой фазы сохранены, а не только лучший результат.
 
@@ -92,10 +92,10 @@ docker compose exec db createdb -U postgres --owner=medica_migrator medica_stage
 docker compose run --build --rm --no-deps -e PGDATABASE=medica_stage09_load migrate
 docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps data generate -out /data/generated/stage09 -count 100000 -seed 42
 docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps -e PGDATABASE=medica_stage09_load data load -dir /data/generated/stage09
-docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_load benchmark -out /results/runs/repeat-01
+docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_load benchmark -out /results/repeat-01
 ```
 
-Каталог генерации должен быть новым или пустым. Уже загруженный набор повторно не загружайте. Для повторного замера выберите новый каталог, например `/results/runs/repeat-02`: готовые результаты инструмент не перезаписывает. На компьютере результаты появятся в `docs/stage09/results/runs/repeat-01`.
+Каталог генерации должен быть новым или пустым. Уже загруженный набор повторно не загружайте. Для повторного замера выберите новый каталог, например `/results/repeat-02`: готовые результаты инструмент не перезаписывает. На компьютере результаты появятся в `tests/benchmark/results/repeat-01`.
 
 По умолчанию запускаются все четыре замера. Чтобы выполнить один, передайте `-scenario doctor-schedule`, `-scenario weekly-workload`, `-scenario monthly-diagnoses` или `-scenario insert-100-appointments` и укажите отдельный каталог `-out`.
 
@@ -103,7 +103,7 @@ docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e
 
 ## Перенос истории ЛР2
 
-Код: `api/tools/history/internal/runner/upgrade.go`, `api/tools/history/sql/prepare.sql`, `api/tools/history/sql/verify.sql`. [Протокол](../../api/tools/history/results/history.txt).
+Код: `db/history/upgrade.go`, `db/history/sql/prepare.sql`, `db/history/sql/verify.sql`. [Протокол](../../db/history/results/history.txt).
 
 Здесь перенос означает обновление отдельной копии существующей семитабличной базы ЛР2 до текущей схемы проекта. Это сохраняет настоящие первичные ключи и связи, в отличие от повторной регистрации старых пациентов через API. Скрипт не смешивает две уже заполненные базы и не архивирует журнал аудита.
 
@@ -115,8 +115,8 @@ docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e
 
 ```powershell
 docker compose exec db createdb -U postgres --owner=medica_migrator medica_stage09_history
-Get-Content -Raw api/tools/history/internal/runner/testdata/lab2_schema.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U medica_migrator -d medica_stage09_history
-Get-Content -Raw api/tools/history/internal/runner/testdata/lab2_data.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U medica_migrator -d medica_stage09_history
+Get-Content -Raw tests/integration/db/historydata/lab2_schema.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U medica_migrator -d medica_stage09_history
+Get-Content -Raw tests/integration/db/historydata/lab2_data.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U medica_migrator -d medica_stage09_history
 docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_history history
 docker compose run --rm --no-deps -e PGDATABASE=medica_stage09_history migrate
 ```
@@ -127,7 +127,7 @@ docker compose run --rm --no-deps -e PGDATABASE=medica_stage09_history migrate
 
 ```powershell
 docker compose exec db createdb -U postgres --owner=medica_migrator medica_stage09_history_test
-docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_history_test -e MEDICA_TEST_POSTGRES=0 -e MEDICA_TEST_HISTORY=1 verify go test -count=1 -v ./tools/history/internal/runner
+docker compose -f compose.yml -f compose.tools.yml run --build --rm --no-deps -e PGDATABASE=medica_stage09_history_test -e MEDICA_TEST_POSTGRES=0 -e MEDICA_TEST_HISTORY=1 verify go test -count=1 -v ./integration/db -run TestHistory
 ```
 
 Этот тест намеренно обновляет и очищает только отдельную первоначально пустую тестовую базу. Он выполняется отдельным шагом CI. Конкурентные и атомарные тесты входят в общий `go test ./...` с MEDICA_TEST_POSTGRES=1. Нагрузочный замер запускается явно, чтобы CI не создавал 100 000 приёмов на каждый коммит.

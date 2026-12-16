@@ -1,0 +1,33 @@
+name: medica-data-tests
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: medica_data_test
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d medica_data_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data
+  test:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.tools
+      target: go-tools
+    working_dir: /workspace/tests
+    volumes:
+      - ../../:/workspace:ro
+    environment:
+      MEDICA_TEST_POSTGRES: "1"
+      PGHOST: db
+      PGDATABASE: medica_data_test
+      PGUSER: postgres
+      PGSSLMODE: disable
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["go", "test", "-count=1", "-v", "./integration/db", "-run", "TestImportAtomicity|TestCancelledIntervalCanBeReused"]

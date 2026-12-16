@@ -236,7 +236,7 @@ API преобразует конфликт в `doctor_busy` или `patient_bus
 | Недельная нагрузка | 0,236 | 0,020 |
 | Динамика диагнозов | 28,387 | 2,634 |
 
-Таблица относится к [сохранённому прогону с полными планами](api/tools/benchmark/results/performance/comparison.md). Результаты всех трёх запросов до и после совпали. Индексы выбирались по фильтрам врача, специальности, периода и завершённого статуса. Они занимают дополнительное место и увеличивают работу при изменении данных. Отдельно измерялась вставка 100 приёмов с откатом. Методика, повторный прогон и влияние на запись описаны в [разборе производительности](docs/stage09/README.md).
+Таблица относится к [сохранённому прогону с полными планами](tests/benchmark/results/performance/comparison.md). Результаты всех трёх запросов до и после совпали. Индексы выбирались по фильтрам врача, специальности, периода и завершённого статуса. Они занимают дополнительное место и увеличивают работу при изменении данных. Отдельно измерялась вставка 100 приёмов с откатом. Методика, повторный прогон и влияние на запись описаны в [разборе производительности](docs/stage09/README.md).
 
 ## API и доступ к данным
 
@@ -279,15 +279,22 @@ docker compose run --build --rm migrate
 
 ## Проверки
 
-### Сквозная проверка API и веб-сервера
+### Go и HTTP
 
-Нужны Docker Compose и Node.js 24. Команда выполняется из корня
+Выполняйте команды из корня. Нужны Go 1.25 или новее, Node.js 24 и Docker Compose. Модуль API тестируется без БД. Два скрипта Node создают отдельные стенды со случайными портами и временными паролями, проверяют настройки подключения и удаляют собственные тома после прогона.
 
 ```sh
+go -C api vet ./...
+go -C api test -count=1 ./...
+go -C db vet ./...
+go -C db test -count=1 ./...
+go -C tests vet ./...
+go -C tests test -count=1 ./data ./benchmark ./load
+node tests/integration/http.mjs
 node tests/acceptance.mjs
 ```
 
-Скрипт создаёт отдельный проект Compose с новой базой, случайными портами и временными паролями. Проверяет CRUD, конфликт и откат регистрации, перенос, отмену, закрытие, повторное чтение и все восемь отчётов с ожидаемыми результатами. После завершения удаляет свой стенд и тестовый том.
+Контрактные тесты получают `MEDICA_TEST_API_URL` от скрипта. Он подготавливает отдельные фикстуры перед каждой группой, включая исторические записи и ручной REFRESH. Сквозная проверка обращается к API через Nginx.
 
 ### Интеграционные тесты PostgreSQL
 
@@ -302,7 +309,49 @@ docker compose -f compose.yml -f compose.tools.yml run --rm --no-deps verify
 
 База создаётся один раз. Сервис `verify` использует `medica_test` по умолчанию. Другое имя задаётся переменной `TEST_DB_NAME` в `.env`. Тесты проверяют ограничения, функции, аудит, права прикладной роли, миграции, CRUD, аналитические результаты и транзакции двух независимых подключений. При запуске Go-тестов без PostgreSQL интеграционные проверки пропускаются.
 
-Перенос истории проверяется отдельно на первоначально пустой базе с `MEDICA_TEST_HISTORY=1`. Команды и протоколы находятся в [инструкции по переносу и транзакциям](docs/stage09/README.md).
+В verify включён также перенос истории на пустой БД. Команды и протоколы находятся в [инструкции по переносу и транзакциям](docs/stage09/README.md).
+
+### Данные, SQL и нагрузка на API
+
+Команды PowerShell выполняются из корня с заполненным `.env` и стандартными ролями. Используйте новое имя проекта и чистый том. Не направляйте нагрузку на рабочий сервер. Для повторного прогона выбирайте новые каталоги и свободный слот. Команда booking оставит одну запись в тестовой БД.
+
+```powershell
+$env:DB_NAME = 'medica_load'
+$env:DB_HOST = 'db'
+$env:DB_PORT = '5432'
+$env:MEDICA_DATABASE_DSN = ''
+$env:API_PORT = '0'
+function Invoke-MedicaTest { docker compose -p medica-load-demo -f compose.yml -f compose.tools.yml @args }
+Invoke-MedicaTest up -d --wait --build api
+Invoke-MedicaTest build data benchmark load history
+go -C tests run ./data generate -out data/generated/perf01 -count 100000 -seed 42
+Invoke-MedicaTest run --rm --no-deps data check -dir /data/generated/perf01
+Invoke-MedicaTest run --rm --no-deps data load -dir /data/generated/perf01
+foreach ($scenario in 'all','doctor-schedule','weekly-workload','monthly-diagnoses','insert-100-appointments') {
+    Invoke-MedicaTest run --rm --no-deps -e PGDATABASE=medica_load benchmark -scenario $scenario -out "/results/perf01-$scenario"
+}
+Invoke-MedicaTest run --rm --no-deps load -url http://api:8000 -clients 4 -duration 5s -scenario schedule -out /results/read01
+Invoke-MedicaTest run --rm --no-deps load -url http://api:8000 -clients 4 -duration 5s -scenario booking -start 2040-01-08T08:00:00Z -out /results/slot01
+```
+
+* CSV лежат в `tests/data/generated/perf01/`. Для короткой проверки достаточно 1000 приёмов. [Проверка отката партии](tests/data/README.md) использует отдельный контейнер.
+* В `tests/benchmark/results/perf01-*/` лежат планы до и после индексов, `comparison.md` и `summary.json`. SQL-замер требует минимум 100 000 приёмов. Пробные вставки откатываются, последовательности ID могут продвинуться.
+* В `tests/load/results/<прогон>/summary.json` сохраняются RPS, p95 в миллисекундах, доля неожиданных ошибок и число конфликтов. Только для booking ответ 409 ожидаем. Параметры `-doctor` и `-patient` по умолчанию равны 1.
+
+### Проверка переноса истории
+
+Продолжайте в той же сессии PowerShell. Команды создают отдельную копию семитабличной базы из фикстур ЛР2. Протокол появится в `db/history/results/lab01/history.log`.
+
+```powershell
+Invoke-MedicaTest exec -T db createdb -U postgres --owner=medica_migrator medica_history
+foreach ($file in 'lab2_schema','lab2_data') {
+    Get-Content -Raw "tests/integration/db/historydata/$file.sql" | docker compose -p medica-load-demo exec -T db psql -v ON_ERROR_STOP=1 -U medica_migrator -d medica_history
+}
+Invoke-MedicaTest run --rm --no-deps -e PGDATABASE=medica_history history -out /results/lab01
+Invoke-MedicaTest run --rm --no-deps -e PGDATABASE=medica_history migrate
+```
+
+После проверки удалите только временный стенд командой `Invoke-MedicaTest down --volumes` и закройте тестовую сессию PowerShell. Файлы результатов на хосте сохранятся.
 
 ### Интерфейс и контракт
 
@@ -324,12 +373,11 @@ npm test
 
 ## Структура репозитория
 
-[Карта инструментов и SQL](api/tools/README.md) показывает, где выполняются запросы приложения, загрузка данных и замеры. Подготовка CSV и её собственное окружение описаны в [тестовом пакете данных](api/tests/data/README.md).
+Запросы приложения находятся в [repository/sql](api/internal/repository/sql). Подготовка CSV и её собственное окружение описаны в [инструкции CLI](tests/data/README.md).
 
 ```text
 api/
   cmd/api/         Точка входа сервера
-  tools/           Мигратор, замеры и перенос истории
   internal/
     handler/       HTTP-маршруты, DTO, разбор дат и формирование ответов
     service/       Сценарии приложения и проверка входных данных
@@ -338,19 +386,26 @@ api/
     config/        Настройки приложения из окружения
     app/           Сборка зависимостей и запуск сервера
     validation/    Общие проверки форматов
-    testsupport/   Вспомогательный код тестов
   contract/        Проверки OpenAPI и заглушка Prism
   examples/        HTTP-примеры операций
-  tests/           Интеграционные проверки PostgreSQL и подготовка CSV
   openapi.yaml     Контракт API
 frontend/
   src/app/         Оболочка приложения и рабочий стол
   src/features/    Приёмы, пациенты, справочники и отчёты
   src/shared/      Общие элементы интерфейса
   src/data/        HTTP-клиент, даты и демонстрационный режим
-db/               Настройка ролей, миграции и SQL отчётов
+db/
+  migrate/         Установка версий из migrations/
+  migration/       Общий порядок версий и выполнение SQL в транзакции
+  history/         Перенос данных ЛР2 и протоколы
+  init/, reports/  Роли и запросы отчётов
 docs/             ER-диаграмма и инструкции
-tests/            Сквозные сценарии и проверки развёртывания
+tests/
+  integration/     HTTP и PostgreSQL
+  data/            Подготовка и загрузка CSV
+  benchmark/       SQL и планы выполнения
+  load/            Параллельные запросы к API
+  ci/              Подготовка стенда и проверка схемы
 compose.yml        База данных, мигратор, API и интерфейс
 compose.tools.yml  Ручной запуск инструментов и тестов
 ```
@@ -366,7 +421,7 @@ compose.tools.yml  Ручной запуск инструментов и тес�
 | [Результаты визитов и отчёты](docs/clinical-reports-api.md) | Клинические операции и параметры аналитики |
 | [Данные](docs/test-data.md) | Генерация, CSV, валидация и атомарная загрузка |
 | [Транзакции, перенос и производительность](docs/stage09/README.md) | Методики проверок и воспроизведение результатов |
-| [Планы запросов](api/tools/benchmark/results/performance/comparison.md) | Сравнительная таблица и полные результаты EXPLAIN |
+| [Планы запросов](tests/benchmark/results/performance/comparison.md) | Сравнительная таблица и полные результаты EXPLAIN |
 
 ## Участники
 

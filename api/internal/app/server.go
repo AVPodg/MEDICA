@@ -31,7 +31,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	directoryService := service.NewDirectory(store)
+	directoryService := &service.Directory{Patients: store, Doctors: store, Specialties: store, Diagnoses: store}
 	bookingService := service.NewBooking(store)
 	clinicalService := service.NewClinical(store)
 	reportService := service.NewReports(reportSource)

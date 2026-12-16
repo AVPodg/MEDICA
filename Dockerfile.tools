@@ -1,0 +1,49 @@
+FROM golang:1.26-alpine AS go-tools
+WORKDIR /src
+COPY db/go.* ./db/
+COPY tests/go.* ./tests/
+RUN go -C db mod download && go -C tests mod download
+COPY db/migration/ ./db/migration/
+
+FROM go-tools AS build-migrate
+COPY db/migrate/ ./db/migrate/
+RUN CGO_ENABLED=0 go -C db build -trimpath -o /out/medica-migrate ./migrate
+
+FROM alpine:3.23 AS migrate
+COPY --from=build-migrate /out/medica-migrate /usr/local/bin/medica-migrate
+USER 65534:65534
+ENTRYPOINT ["/usr/local/bin/medica-migrate"]
+
+FROM go-tools AS build-history
+COPY db/history/ ./db/history/
+RUN CGO_ENABLED=0 go -C db build -trimpath -o /out/medica-history ./history
+
+FROM alpine:3.23 AS history
+COPY --from=build-history /out/medica-history /usr/local/bin/medica-history
+WORKDIR /
+ENTRYPOINT ["/usr/local/bin/medica-history"]
+
+FROM go-tools AS build-benchmark
+COPY tests/benchmark/ ./tests/benchmark/
+RUN CGO_ENABLED=0 go -C tests build -trimpath -o /out/medica-benchmark ./benchmark
+
+FROM alpine:3.23 AS benchmark
+COPY --from=build-benchmark /out/medica-benchmark /usr/local/bin/medica-benchmark
+ENTRYPOINT ["/usr/local/bin/medica-benchmark"]
+
+FROM go-tools AS build-data
+COPY tests/data/ ./tests/data/
+RUN CGO_ENABLED=0 go -C tests build -trimpath -o /out/medica-data ./data
+
+FROM alpine:3.23 AS data
+COPY --from=build-data /out/medica-data /usr/local/bin/medica-data
+ENTRYPOINT ["/usr/local/bin/medica-data"]
+
+FROM go-tools AS build-load
+COPY tests/load/ ./tests/load/
+RUN CGO_ENABLED=0 go -C tests build -trimpath -o /out/medica-load ./load
+
+FROM alpine:3.23 AS load
+COPY --from=build-load /out/medica-load /usr/local/bin/medica-load
+WORKDIR /
+ENTRYPOINT ["/usr/local/bin/medica-load"]

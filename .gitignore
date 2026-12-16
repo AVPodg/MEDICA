@@ -1,3 +1,6 @@
 .env
-/api/tests/data/generated/
-/api/tools/benchmark/results/runs/
+/tests/data/generated/
+/tests/benchmark/results/*
+!/tests/benchmark/results/performance/
+/tests/load/results/
+/db/history/results/*/

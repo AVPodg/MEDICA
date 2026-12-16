@@ -2,14 +2,15 @@ services:
   verify:
     profiles: ["tools"]
     build:
-      context: ./api
-      dockerfile: tools/Dockerfile
+      context: .
+      dockerfile: Dockerfile.tools
       target: go-tools
-    working_dir: /workspace/api
+    working_dir: /workspace/tests
     volumes:
       - .:/workspace:ro
     environment:
       MEDICA_TEST_POSTGRES: "1"
+      MEDICA_TEST_HISTORY: "1"
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
       PGDATABASE: ${TEST_DB_NAME:-medica_test}
@@ -18,18 +19,18 @@ services:
       PGSSLMODE: disable
       DB_APP_USER: ${DB_APP_USER:-medica_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
-    command: ["go", "test", "-count=1", "-v", "./..."]
+    command: ["go", "test", "-count=1", "-v", "./integration/db"]
 
   benchmark:
     profiles: ["tools"]
     build:
-      context: ./api
-      dockerfile: tools/Dockerfile
+      context: .
+      dockerfile: Dockerfile.tools
       target: benchmark
     volumes:
       - ./db/reports:/reports:ro
       - ./db/migrations:/migrations:ro
-      - ./api/tools/benchmark/results:/results
+      - ./tests/benchmark/results:/results
     environment:
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
@@ -41,11 +42,11 @@ services:
   history:
     profiles: ["tools"]
     build:
-      context: ./api
-      dockerfile: tools/Dockerfile
+      context: .
+      dockerfile: Dockerfile.tools
       target: history
     volumes:
-      - ./api/tools/history/sql:/history:ro
+      - ./db/history/results:/results
       - ./db/migrations:/migrations:ro
     environment:
       PGHOST: ${DB_HOST:-db}
@@ -56,18 +57,27 @@ services:
       PGSSLMODE: disable
       DB_APP_USER: ${DB_APP_USER:-medica_app}
 
+  load:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.tools
+      target: load
+    volumes:
+      - ./tests/load/results:/results
+
   data:
     profiles: ["tools"]
     build:
-      context: ./api
-      dockerfile: tools/Dockerfile
+      context: .
+      dockerfile: Dockerfile.tools
       target: data
     depends_on:
       migrate:
         condition: service_completed_successfully
     volumes:
-      - ./api/tests/data/example:/data/example:ro
-      - ./api/tests/data/generated:/data/generated
+      - ./tests/data/example:/data/example:ro
+      - ./tests/data/generated:/data/generated
     environment:
       PGHOST: ${DB_HOST:-db}
       PGPORT: "${DB_PORT:-5432}"
