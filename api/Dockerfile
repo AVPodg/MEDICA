@@ -3,8 +3,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY internal/ ./internal/
-COPY cmd/api/ ./cmd/api/
-RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-api ./cmd/api
+COPY cmd/ ./cmd/
+RUN CGO_ENABLED=0 go build -trimpath -o /out/medica-api ./cmd
 
 FROM alpine:3.23 AS api
 COPY --from=build /out/medica-api /usr/local/bin/medica-api
