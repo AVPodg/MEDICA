@@ -5,13 +5,13 @@ info:
   description: 'Контракт этапа 07.1. CRUD справочников и GET /health реализованы; все маршруты этапов 07.2–07.5 реализованы. Имена
     JSON — camelCase. Все запросы и ответы с телом используют application/json. Неизвестные поля и параметры, неверный
     JSON и нарушения схемы дают 422. Все операции записи атомарны. Идентификаторы связей проверяются: неизвестный
-    ID даёт 404. Ошибки 409 различаются по code. Роли registrar, doctor, analyst в x-roles описывают пользовательские
+    ID даёт 404. Ошибки 409 различаются по code. Роли patient, registrar, doctor, analyst в x-roles описывают пользовательские
     сценарии, а не механизм авторизации: вход и аутентификация этим этапом не вводятся. Роль БД задаёт сервер, клиент
     её не выбирает. Заглушка статична, не сохраняет изменения и выбирает пример через Prefer: code=409, example=doctor_busy.
     Непустые строковые поля не могут состоять только из пробелов.'
 servers:
 - url: http://127.0.0.1:8000
-  description: Go API; все 36 операций контракта реализованы.
+  description: Go API реализует 43 операции контракта.
 - url: http://127.0.0.1:4010
   description: Локальная заглушка Prism из api/contract.
 tags:
@@ -23,7 +23,464 @@ tags:
   description: Чтение и атомарные бизнес-операции.
 - name: Отчёты
   description: Восемь параметризованных отчётов этапа 06.
+- name: Пациент
+  description: Учебная самозапись. Номер карты и дата рождения передаются в теле запроса.
 paths:
+  /self/register:
+    post:
+      tags:
+        - Пациент
+      operationId: selfRegister
+      summary: Создать карту с автоматически присвоенным номером
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - fullName
+                - birthDate
+              properties:
+                fullName:
+                  type: string
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+                phone:
+                  type: string
+                  maxLength: 20
+                  default: ""
+            examples:
+              request:
+                value:
+                  fullName: Анна Иванова
+                  birthDate: 1990-04-12
+                  phone: ""
+      responses:
+        "201":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+              examples:
+                success:
+                  value:
+                    id: 1
+                    recordNumber: МК-ABC234
+                    birthDate: 1990-04-12
+                    fullName: Анна Иванова
+                    phone: ""
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "409":
+          $ref: "#/components/responses/UniqueConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /self/identify:
+    post:
+      tags:
+        - Пациент
+      operationId: selfIdentify
+      summary: Открыть карту по номеру и дате рождения
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - recordNumber
+                - birthDate
+              properties:
+                recordNumber:
+                  type: string
+                  maxLength: 20
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+            examples:
+              request:
+                value:
+                  recordNumber: МК-ABC234
+                  birthDate: 1990-04-12
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+              examples:
+                success:
+                  value:
+                    id: 1
+                    recordNumber: МК-ABC234
+                    birthDate: 1990-04-12
+                    fullName: Анна Иванова
+                    phone: ""
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /self/slots:
+    post:
+      tags:
+        - Пациент
+      operationId: selfSlots
+      summary: Свободное время по Москве с учётом записей врача и пациента
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - recordNumber
+                - birthDate
+                - day
+                - doctorId
+              properties:
+                recordNumber:
+                  type: string
+                  maxLength: 20
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+                day:
+                  $ref: "#/components/schemas/Date"
+                doctorId:
+                  $ref: "#/components/schemas/Id"
+                appointmentId:
+                  $ref: "#/components/schemas/Id"
+            examples:
+              request:
+                value:
+                  recordNumber: МК-ABC234
+                  birthDate: 1990-04-12
+                  day: 2030-01-15
+                  doctorId: 1
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - slots
+                properties:
+                  slots:
+                    type: array
+                    items:
+                      type: string
+                      pattern: ^(0[89]|1[0-9]):(00|30)$
+              examples:
+                success:
+                  value:
+                    slots:
+                      - 08:00
+                      - 10:00
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/RescheduleConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+      description: При переносе передайте appointmentId своей будущей записи. Сохраняются врач и длительность.
+  /self/appointments/list:
+    post:
+      tags:
+        - Пациент
+      operationId: selfList
+      summary: Свои приёмы без клинических данных
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - recordNumber
+                - birthDate
+              properties:
+                recordNumber:
+                  type: string
+                  maxLength: 20
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+            examples:
+              request:
+                value:
+                  recordNumber: МК-ABC234
+                  birthDate: 1990-04-12
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Appointment"
+              examples:
+                success:
+                  value:
+                    items:
+                      - id: 1
+                        patientId: 1
+                        doctorId: 1
+                        scheduledAt: 2030-01-15T10:00:00+03:00
+                        duration: 30
+                        status: scheduled
+                        complaint: ""
+                        result: null
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /self/appointments:
+    post:
+      tags:
+        - Пациент
+      operationId: selfBook
+      summary: Записаться на 30 минут с 08:00 до 20:00 МСК
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - recordNumber
+                - birthDate
+                - doctorId
+                - scheduledAt
+              properties:
+                recordNumber:
+                  type: string
+                  maxLength: 20
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+                doctorId:
+                  $ref: "#/components/schemas/Id"
+                scheduledAt:
+                  $ref: "#/components/schemas/Timestamp"
+                complaint:
+                  type: string
+            examples:
+              request:
+                value:
+                  recordNumber: МК-ABC234
+                  birthDate: 1990-04-12
+                  doctorId: 1
+                  scheduledAt: 2030-01-15T10:00:00+03:00
+                  complaint: ""
+      responses:
+        "201":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedRecord"
+              examples:
+                success:
+                  value:
+                    id: 1
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/BookingConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /self/appointments/{id}/reschedule:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags:
+        - Пациент
+      operationId: selfReschedule
+      summary: Перенести свой будущий приём у того же врача
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - recordNumber
+                - birthDate
+                - scheduledAt
+              properties:
+                recordNumber:
+                  type: string
+                  maxLength: 20
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+                scheduledAt:
+                  $ref: "#/components/schemas/Timestamp"
+            examples:
+              request:
+                value:
+                  recordNumber: МК-ABC234
+                  birthDate: 1990-04-12
+                  scheduledAt: 2030-01-15T11:00:00+03:00
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedRecord"
+              examples:
+                success:
+                  value:
+                    id: 1
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/RescheduleConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /self/appointments/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags:
+        - Пациент
+      operationId: selfCancel
+      summary: Отменить свой будущий приём
+      x-roles:
+        - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - recordNumber
+                - birthDate
+              properties:
+                recordNumber:
+                  type: string
+                  maxLength: 20
+                  minLength: 1
+                  pattern: \S
+                birthDate:
+                  type: string
+                  format: date
+                  description: Дата рождения не позднее текущей московской даты.
+            examples:
+              request:
+                value:
+                  recordNumber: МК-ABC234
+                  birthDate: 1990-04-12
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedRecord"
+              examples:
+                success:
+                  value:
+                    id: 1
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/StatusConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /health:
     get:
       tags:
@@ -61,7 +518,6 @@ paths:
       description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
         за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
       x-roles:
-      - registrar
       - doctor
       - analyst
       responses:
@@ -133,8 +589,7 @@ paths:
       summary: Создать запись пациента
       description: Сервер назначает ID. Обязательные поля и ограничения определены схемой. Пропущенные необязательные
         поля получают defaults.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '201':
           description: Запись создана.
@@ -179,7 +634,6 @@ paths:
       summary: Получить запись пациента
       description: Чтение одной записи по ID.
       x-roles:
-      - registrar
       - doctor
       - analyst
       responses:
@@ -211,8 +665,7 @@ paths:
       operationId: updatePatient
       summary: Изменить запись пациента
       description: Частичное обновление. ID менять нельзя. Деактивация врача сохраняет его историю.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '200':
           description: Успешный ответ
@@ -259,8 +712,7 @@ paths:
       operationId: deletePatient
       summary: Удалить запись пациента
       description: Удаляется только несвязанная запись. При наличии ссылок возвращается 409 linked_record.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '204':
           description: Запись удалена, тело отсутствует.
@@ -285,6 +737,7 @@ paths:
       description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
         за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
       x-roles:
+      - patient
       - registrar
       - doctor
       - analyst
@@ -413,6 +866,7 @@ paths:
       summary: Получить запись врача
       description: Чтение одной записи по ID.
       x-roles:
+      - patient
       - registrar
       - doctor
       - analyst
@@ -519,6 +973,7 @@ paths:
       description: Фильтры объединяются через AND. total — число всех совпадений до пагинации. Пустой список и offset
         за концом дают items=[]. Стабильность страниц гарантирована при неизменных данных.
       x-roles:
+      - patient
       - registrar
       - doctor
       - analyst
@@ -623,6 +1078,7 @@ paths:
       summary: Получить запись специальности
       description: Чтение одной записи по ID.
       x-roles:
+      - patient
       - registrar
       - doctor
       - analyst
@@ -934,7 +1390,6 @@ paths:
       description: Фильтры объединяются через AND. Оба параметра периода передаются вместе; отбор по началу [from,to).
         При отсутствии фильтров возвращаются все статусы. Исторический completed с result=null допустим.
       x-roles:
-      - registrar
       - doctor
       - analyst
       responses:
@@ -1029,8 +1484,7 @@ paths:
       description: Соответствует book. Врач должен быть активен. Интервалы [начало,конец) не пересекаются у врача
         и пациента для scheduled/completed. cancelled освобождает время. При одновременном конфликте приоритет имеет
         doctor_busy.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '201':
           description: Создан запланированный приём.
@@ -1076,8 +1530,7 @@ paths:
       summary: Зарегистрировать пациента с первой записью
       description: Соответствует register_and_book. Пациент и приём создаются атомарно. Любая ошибка, включая конфликт
         времени или карты, не сохраняет ни одной из новых записей.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '201':
           description: Пациент и приём созданы.
@@ -1131,7 +1584,6 @@ paths:
       description: Возвращает результаты, диагнозы и назначения. Отсутствие исторических клинических данных не является
         ошибкой.
       x-roles:
-      - registrar
       - doctor
       - analyst
       responses:
@@ -1202,8 +1654,7 @@ paths:
       summary: Перенести приём
       description: Соответствует reschedule. Допустимо только для scheduled. Проверяется активность врача; конфликт
         не меняет исходный интервал.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '200':
           description: Успешный ответ
@@ -1255,8 +1706,7 @@ paths:
       summary: Отменить приём
       description: Соответствует cancel. Допустимо только для scheduled. Строка сохраняется, интервал освобождается.
         Повтор возвращает 409 invalid_status. Тело запроса отсутствует.
-      x-roles:
-      - registrar
+      x-roles: []
       responses:
         '200':
           description: Успешный ответ
@@ -1374,7 +1824,6 @@ paths:
         ID, string, ID, string, Timestamp, Duration, Status. Порядок фиксирован. Пагинация применяется после всех
         вычислений, включая LAG и RANK; total — число строк до пагинации.'
       x-roles:
-      - registrar
       - doctor
       - analyst
       responses:
@@ -1448,7 +1897,6 @@ paths:
         Порядок фиксирован. Пагинация применяется после всех вычислений, включая LAG и RANK; total — число строк
         до пагинации.'
       x-roles:
-      - registrar
       - doctor
       - analyst
       responses:

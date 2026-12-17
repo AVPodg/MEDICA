@@ -1,12 +1,11 @@
-import { CalendarClock, CalendarX, ClipboardPenLine } from 'lucide-react'
+import { ClipboardPenLine } from 'lucide-react'
 import type { Appointment, ClinicData, Role } from '../../data/model'
 import { byId } from '../../data/model'
 import { fullTime } from '../../data/dates'
 import { Avatar, Badge, Button, Dialog } from '../../shared/ui'
 
-export function AppointmentDetails({ visit, data, role, onClose, onPatient, onReschedule, onCancel, onComplete }: {
-  visit: Appointment; data: ClinicData; role: Role; onClose: () => void; onPatient: (id: number) => void; onReschedule: () => void
-  onCancel: () => void; onComplete: () => void
+export function AppointmentDetails({ visit, data, role, onClose, onPatient, onComplete }: {
+  visit: Appointment; data: ClinicData; role: Role; onClose: () => void; onPatient: (id: number) => void; onComplete: () => void
 }) {
   const patient = byId(data.patients, visit.patientId)
   const doctor = byId(data.doctors, visit.doctorId)
@@ -38,10 +37,6 @@ export function AppointmentDetails({ visit, data, role, onClose, onPatient, onRe
     </div>
     <footer className="dialog-actions wrap-actions">
       {role !== 'analyst' && <Button variant="secondary" onClick={() => onPatient(visit.patientId)}>История пациента</Button>}
-      {visit.status === 'scheduled' && role === 'registrar' && <>
-        <Button variant="secondary" onClick={onReschedule}><CalendarClock size={17} />Перенести</Button>
-        <Button variant="danger" onClick={onCancel}><CalendarX size={17} />Отменить приём</Button>
-      </>}
       {visit.status === 'scheduled' && role === 'doctor' && <Button onClick={onComplete}><ClipboardPenLine size={17} />Оформить результаты</Button>}
     </footer>
   </Dialog>

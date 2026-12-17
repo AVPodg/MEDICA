@@ -7,10 +7,11 @@ import (
 	"github.com/AVPodg/MEDICA/api/internal/service"
 )
 
-func NewHandler(ping func(context.Context) error, directory *service.Directory, booking *service.Booking, clinical *service.Clinical, reports *service.Reports) http.Handler {
+func NewHandler(ping func(context.Context) error, directory *service.Directory, booking *service.Booking, clinical *service.Clinical, reports *service.Reports, self service.Self) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(ping))
 	RegisterDirectory(mux, directory)
+	registerSelf(mux, self)
 	RegisterAppointments(mux, booking)
 	RegisterClinical(mux, clinical)
 	RegisterReports(mux, reports)

@@ -12,6 +12,10 @@ import (
 	"github.com/AVPodg/MEDICA/api/internal/model"
 )
 
+var reportPagination = map[int]string{
+	0: sqlPageReport, 1: sqlPageReport1, 3: sqlPageReport3, 4: sqlPageReport4,
+}
+
 type PostgresReports struct {
 	database *sql.DB
 	queries  map[model.ReportName]string
@@ -84,8 +88,12 @@ func (source *PostgresReports) QueryReport(ctx context.Context, request model.Re
 	if err != nil {
 		return report, err
 	}
-	pageQuery := strings.NewReplacer("{{query}}", query, "{{order}}", definition.Order,
-		"{{limit}}", strconv.Itoa(len(arguments)+1), "{{offset}}", strconv.Itoa(len(arguments)+2)).Replace(sqlPageReport)
+	// Каждый отчёт уже содержит собственный детерминированный ORDER BY.
+	paging, ok := reportPagination[len(arguments)]
+	if !ok {
+		return report, fmt.Errorf("unsupported report argument count: %d", len(arguments))
+	}
+	pageQuery := query + "\n" + paging
 	arguments = append(arguments, request.Limit, request.Offset)
 	rows, err := transaction.QueryContext(ctx, pageQuery, arguments...)
 	if err != nil {

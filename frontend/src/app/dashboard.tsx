@@ -1,11 +1,11 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck, CalendarDays, CalendarX, ChartNoAxesCombined, Clock3, Plus, Stethoscope, UsersRound } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck, CalendarDays, CalendarX, ChartNoAxesCombined, Clock3, Stethoscope, UsersRound } from 'lucide-react'
 import type { ClinicData, Role } from '../data/model'
 import { currentDay, dateKey, dateLabel } from '../data/dates'
 import { AgendaTable } from '../features/appointments/agenda'
 import { Button } from '../shared/ui'
 
-export function Dashboard({ data, role, onBook, onSchedule, onPatients, onClinical, onReports, onOpen }: {
-  data: ClinicData; role: Role; onBook: () => void; onSchedule: () => void; onPatients: () => void
+export function Dashboard({ data, role, onSchedule, onPatients, onClinical, onReports, onOpen }: {
+  data: ClinicData; role: Role; onSchedule: () => void; onPatients: () => void
   onClinical: () => void; onReports: () => void; onOpen: (id: number) => void
 }) {
   const today = currentDay()
@@ -20,14 +20,9 @@ export function Dashboard({ data, role, onBook, onSchedule, onPatients, onClinic
     { label: 'Завершены', value: completed, text: 'Приёмы состоялись', icon: CalendarCheck, tone: 'mint' },
     { label: 'Отменены', value: cancelled, text: 'Время освобождено', icon: CalendarX, tone: 'sand' },
   ]
-  const primary = role === 'registrar' ? { label: 'Записать пациента', icon: Plus, run: onBook } :
-    role === 'doctor' ? { label: 'Открыть приёмы', icon: Stethoscope, run: onClinical } :
+  const primary = role === 'doctor' ? { label: 'Открыть приёмы', icon: Stethoscope, run: onClinical } :
     { label: 'Открыть отчёты', icon: ChartNoAxesCombined, run: onReports }
-  const shortcuts = role === 'registrar' ? [
-    { ...primary, caption: 'Выбрать врача и время', tone: 'blue' },
-    { label: 'Найти пациента', caption: 'По номеру медкарты или ФИО', icon: UsersRound, run: onPatients, tone: 'violet' },
-    { label: 'Открыть расписание', caption: 'Просмотреть записи по врачам', icon: CalendarDays, run: onSchedule, tone: 'mint' },
-  ] : role === 'doctor' ? [
+  const shortcuts = role === 'doctor' ? [
     { ...primary, caption: 'Оформить результаты визита', tone: 'blue' },
     { label: 'История пациентов', caption: 'Найти карточку пациента', icon: UsersRound, run: onPatients, tone: 'violet' },
     { label: 'Открыть расписание', caption: 'Посмотреть записи на день', icon: CalendarDays, run: onSchedule, tone: 'mint' },

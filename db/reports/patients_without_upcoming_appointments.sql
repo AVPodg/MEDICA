@@ -1,3 +1,5 @@
+-- На момент $1 ищем пациентов с завершённым визитом (EXISTS) и без будущей
+-- запланированной записи (NOT EXISTS). Отменённые визиты не мешают отбору.
 SELECT patient.patient_id, patient.medical_record_number, patient.full_name
 FROM patient
 WHERE EXISTS (

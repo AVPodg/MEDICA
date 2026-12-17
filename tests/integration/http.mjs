@@ -7,7 +7,7 @@ try {
   compose('up', '-d', '--build', '--wait', 'api')
   const url = 'http://' + compose('port', 'api', '8000')
   for (const [suite, fixtures] of [
-    ['DirectoryContract', []], ['BookingContract', []],
+    ['SelfContract', []], ['DirectoryContract', []], ['BookingContract', []],
     ['PostgresReports', ['legacy', 'reports']], ['ClinicalContract', ['legacy', 'clinical']],
   ]) {
     const sql = ['TRUNCATE specialty, patient, diagnosis RESTART IDENTITY CASCADE;',

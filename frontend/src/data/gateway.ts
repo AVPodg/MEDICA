@@ -1,5 +1,5 @@
-import { demoGateway } from './demo'
-import type { ClinicData, ClinicGateway, Directory, NewRecord, ReportFilters, ReportId, ReportResult } from './model'
+import { demoGateway, demoSelf } from './demo'
+import type { SelfGateway, ClinicData, ClinicGateway, Directory, NewRecord, ReportFilters, ReportId, ReportResult } from './model'
 import { ClinicError, reportPageSize } from './model'
 import { atClinicTime, shiftDay, weekStart } from './dates'
 
@@ -56,7 +56,13 @@ async function list<K extends keyof ClinicData>(resource: K): Promise<ClinicData
 }
 
 const httpGateway: ClinicGateway = {
-  async load() {
+  async load(role) {
+    if (role === 'patient' || role === 'registrar') {
+      const [doctors, specialties, diagnoses] = await Promise.all([
+        list('doctors'), list('specialties'), role === 'registrar' ? list('diagnoses') : [],
+      ])
+      return { doctors, specialties, diagnoses, patients: [], appointments: [] }
+    }
     const [patients, doctors, specialties, diagnoses, appointments] = await Promise.all([
       list('patients'), list('doctors'), list('specialties'), list('diagnoses'), list('appointments'),
     ])
@@ -111,4 +117,25 @@ const httpGateway: ClinicGateway = {
   },
 }
 
+const httpSelf: SelfGateway = {
+  register: input => request('/self/register', 'POST', input),
+  identify: card => request('/self/identify', 'POST', card),
+  async visits(card) {
+    return (await request<{ items: ClinicData['appointments'] }>('/self/appointments/list', 'POST', card)).items
+  },
+  async slots(card, doctorId, day, appointmentId) {
+    return (await request<{ slots: string[] }>('/self/slots', 'POST', { ...card, doctorId, day, appointmentId })).slots
+  },
+  async book(card, doctorId, scheduledAt, complaint) {
+    await request('/self/appointments', 'POST', { ...card, doctorId, scheduledAt, complaint })
+  },
+  async move(card, id, scheduledAt) {
+    await request('/self/appointments/' + id + '/reschedule', 'POST', { ...card, scheduledAt })
+  },
+  async cancel(card, id) {
+    await request('/self/appointments/' + id + '/cancel', 'POST', card)
+  },
+}
+
+export const selfGateway = isDemo ? demoSelf : httpSelf
 export const gateway = isDemo ? demoGateway : httpGateway

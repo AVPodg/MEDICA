@@ -1,7 +1,8 @@
-export type Role = 'registrar' | 'doctor' | 'analyst'
+export type Role = 'patient' | 'registrar' | 'doctor' | 'analyst'
 export type Status = 'scheduled' | 'completed' | 'cancelled'
 
 export const roles: Record<Role, string> = {
+  patient: 'Пациент',
   registrar: 'Регистратор',
   doctor: 'Врач',
   analyst: 'Аналитик',
@@ -17,7 +18,7 @@ export interface Slot {
   doctorId: number
   specialtyId: number
   day: string
-  time?: string
+  time: string
 }
 
 export interface Patient {
@@ -124,8 +125,19 @@ export interface ReportResult {
 
 export const reportPageSize = 20
 
+export type Card = Pick<Patient, 'recordNumber' | 'birthDate'>
+export interface SelfGateway {
+  register(input: Omit<Patient, 'id' | 'recordNumber'>): Promise<Patient>
+  identify(card: Card): Promise<Patient>
+  visits(card: Card): Promise<Appointment[]>
+  slots(card: Card, doctorId: number, day: string, appointmentId?: number): Promise<string[]>
+  book(card: Card, doctorId: number, scheduledAt: string, complaint: string): Promise<void>
+  move(card: Card, id: number, scheduledAt: string): Promise<void>
+  cancel(card: Card, id: number): Promise<void>
+}
+
 export interface ClinicGateway {
-  load(): Promise<ClinicData>
+  load(role?: Role): Promise<ClinicData>
   save<K extends Directory>(directory: K, record: NewRecord<K>, id?: number): Promise<number>
   remove(directory: Directory, id: number): Promise<void>
   book(booking: Booking): Promise<number>
