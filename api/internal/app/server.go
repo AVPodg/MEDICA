@@ -35,7 +35,7 @@ func Run() error {
 	bookingService := service.NewBooking(store)
 	clinicalService := service.NewClinical(store)
 	reportService := service.NewReports(reportSource)
-	httpHandler := handler.NewHandler(database.PingContext, directoryService, bookingService, clinicalService, reportService)
+	httpHandler := handler.NewHandler(database.PingContext, directoryService, bookingService, clinicalService, reportService, service.NewSelf(store))
 
 	server := &http.Server{
 		Addr:              settings.HTTPAddress,

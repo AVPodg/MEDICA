@@ -5,7 +5,6 @@ import "github.com/AVPodg/MEDICA/api/internal/model"
 type reportDefinition struct {
 	File    string
 	Columns []string
-	Order   string
 }
 
 var reportDefinitions = map[model.ReportName]reportDefinition{
@@ -21,7 +20,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"duration",
 			"status",
 		},
-		Order: "scheduled_at, appointment_id",
 	},
 	model.ReportPatientHistory: {
 		File: "patient_visit_history.sql",
@@ -37,7 +35,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"primaryDiagnosisCode",
 			"primaryDiagnosisName",
 		},
-		Order: "scheduled_at DESC, appointment_id DESC",
 	},
 	model.ReportWithoutBooking: {
 		File: "patients_without_upcoming_appointments.sql",
@@ -46,7 +43,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"recordNumber",
 			"fullName",
 		},
-		Order: "patient_id",
 	},
 	model.ReportWithoutConclusion: {
 		File: "completed_appointments_without_conclusion.sql",
@@ -56,7 +52,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"doctorId",
 			"scheduledAt",
 		},
-		Order: "scheduled_at DESC, appointment_id DESC",
 	},
 	model.ReportFrequentDiagnoses: {
 		File: "frequent_primary_diagnoses.sql",
@@ -66,7 +61,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"name",
 			"visitCount",
 		},
-		Order: "visit_count DESC, code, diagnosis_id",
 	},
 	model.ReportPrescriptions: {
 		File: "prescriptions_by_period.sql",
@@ -85,7 +79,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"days",
 			"instructions",
 		},
-		Order: "scheduled_at, prescription_id",
 	},
 	model.ReportWeeklyWorkload: {
 		File: "weekly_doctor_workload.sql",
@@ -102,7 +95,6 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"bookedMinutes",
 			"workloadRank",
 		},
-		Order: "week_start, workload_rank, doctor_id",
 	},
 	model.ReportMonthlyDiagnoses: {
 		File: "monthly_diagnosis_dynamics.sql",
@@ -114,6 +106,5 @@ var reportDefinitions = map[model.ReportName]reportDefinition{
 			"visitCount",
 			"visitCountChange",
 		},
-		Order: "diagnosis_code, diagnosis_id, month_start",
 	},
 }

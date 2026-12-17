@@ -96,6 +96,10 @@ CREATE TABLE prescription (
         REFERENCES appointment (appointment_id) ON DELETE RESTRICT
 );
 
+-- До закрытия приёма заключения может не быть. При закрытии close_visit
+-- сохраняет текст и время, а триггер проверяет наличие заключения.
+-- appointment_id одновременно PK и FK, поэтому на один приём приходится
+-- не более одного заключения.
 CREATE TABLE medical_conclusion (
     appointment_id bigint NOT NULL,
     conclusion_text text NOT NULL,
@@ -107,9 +111,15 @@ CREATE TABLE medical_conclusion (
         CHECK (length(btrim(conclusion_text)) > 0)
 );
 
+-- PostgreSQL индексирует PRIMARY KEY автоматически. Для внешних ключей
+-- на стороне ссылающейся таблицы индексы создаём отдельно.
+-- Поиск приёмов пациента и врачей выбранной специальности.
 CREATE INDEX appointment_patient_idx ON appointment (patient_id);
 CREATE INDEX doctor_specialty_idx ON doctor (specialty_id);
+-- В составном PK первым идёт appointment_id. Для поиска по diagnosis_id
+-- без указания приёма нужен отдельный индекс.
 CREATE INDEX appointment_diagnosis_diagnosis_idx ON appointment_diagnosis (diagnosis_id);
+-- Список назначений конкретного приёма.
 CREATE INDEX prescription_appointment_idx ON prescription (appointment_id);
 
 COMMIT;

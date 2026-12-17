@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { Appointment, ClinicData, Status } from '../../data/model'
 import { statuses } from '../../data/model'
 import { currentDay, dateKey, dateLabel, shiftDay } from '../../data/dates'
 import { AgendaTable } from './agenda'
 import { Button, Field, Heading } from '../../shared/ui'
 
-export function Appointments({ data, day, onDay, clinical, canBook, onBook, onOpen }: {
-  data: ClinicData; day: string; onDay: (day: string) => void; clinical: boolean; canBook: boolean
-  onBook: () => void; onOpen: (id: number) => void
+export function Appointments({ data, day, onDay, clinical, onOpen }: {
+  data: ClinicData; day: string; onDay: (day: string) => void; clinical: boolean
+  onOpen: (id: number) => void
 }) {
   const [doctor, setDoctor] = useState(0)
   const [status, setStatus] = useState<Status | ''>(clinical ? 'scheduled' : '')
@@ -53,8 +53,7 @@ export function Appointments({ data, day, onDay, clinical, canBook, onBook, onOp
   return <div className="stack">
     <Heading title={clinical ? 'Приём врача' : 'Расписание'} description={clinical
       ? 'Выберите приём, чтобы открыть историю и оформить результаты.'
-      : canBook ? 'Найдите запись, перенесите её или запишите пациента на приём.' : 'Просмотр расписания по врачам, пациентам и статусам.'}
-      action={canBook && <Button onClick={onBook}><Plus size={18} />Записать пациента</Button>} />
+      : 'Просмотр расписания по врачам, пациентам и статусам.'} />
     <section className="panel">
       <div className="schedule-tools">
         <div className="date-nav">

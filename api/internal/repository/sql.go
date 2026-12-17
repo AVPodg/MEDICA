@@ -107,6 +107,15 @@ var sqlCountReport string
 //go:embed sql/reports/page_report.sql
 var sqlPageReport string
 
+//go:embed sql/reports/page_report_4.sql
+var sqlPageReport4 string
+
+//go:embed sql/reports/page_report_3.sql
+var sqlPageReport3 string
+
+//go:embed sql/reports/page_report_1.sql
+var sqlPageReport1 string
+
 //go:embed sql/specialties/create_specialty.sql
 var sqlCreateSpecialty string
 

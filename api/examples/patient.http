@@ -1,0 +1,71 @@
+@baseUrl = http://127.0.0.1:4010
+
+### Создать карту с автоматически присвоенным номером
+POST {{baseUrl}}/self/register
+Content-Type: application/json
+
+{
+  "fullName": "Анна Иванова",
+  "birthDate": "1990-04-12",
+  "phone": ""
+}
+
+### Открыть карту по номеру и дате рождения
+POST {{baseUrl}}/self/identify
+Content-Type: application/json
+
+{
+  "recordNumber": "МК-ABC234",
+  "birthDate": "1990-04-12"
+}
+
+### Свободное время по Москве с учётом записей врача и пациента
+POST {{baseUrl}}/self/slots
+Content-Type: application/json
+
+{
+  "recordNumber": "МК-ABC234",
+  "birthDate": "1990-04-12",
+  "day": "2030-01-15",
+  "doctorId": 1
+}
+
+### Свои приёмы без клинических данных
+POST {{baseUrl}}/self/appointments/list
+Content-Type: application/json
+
+{
+  "recordNumber": "МК-ABC234",
+  "birthDate": "1990-04-12"
+}
+
+### Записаться на 30 минут с 08:00 до 20:00 МСК
+POST {{baseUrl}}/self/appointments
+Content-Type: application/json
+
+{
+  "recordNumber": "МК-ABC234",
+  "birthDate": "1990-04-12",
+  "doctorId": 1,
+  "scheduledAt": "2030-01-15T10:00:00+03:00",
+  "complaint": ""
+}
+
+### Перенести свой будущий приём у того же врача
+POST {{baseUrl}}/self/appointments/1/reschedule
+Content-Type: application/json
+
+{
+  "recordNumber": "МК-ABC234",
+  "birthDate": "1990-04-12",
+  "scheduledAt": "2030-01-15T11:00:00+03:00"
+}
+
+### Отменить свой будущий приём
+POST {{baseUrl}}/self/appointments/1/cancel
+Content-Type: application/json
+
+{
+  "recordNumber": "МК-ABC234",
+  "birthDate": "1990-04-12"
+}

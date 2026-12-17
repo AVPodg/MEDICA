@@ -80,7 +80,7 @@ function requestFor(path, pathItem, method, operation) {
   return { url, options: { method: method.toUpperCase(), headers: {}, ...(body ? { body: JSON.stringify(body) } : {}) } }
 }
 
-test('заглушка возвращает каждый пример всех 36 операций с заявленным статусом', { timeout: 60000 }, async t => {
+test('заглушка возвращает каждый пример всех 43 операций с заявленным статусом', { timeout: 60000 }, async t => {
   let operations = 0
   let examples = 0
   for (const [path, pathItem] of Object.entries(specification.paths)) {
@@ -107,8 +107,8 @@ test('заглушка возвращает каждый пример всех 3
       }
     }
   }
-  assert.equal(operations, 36)
-  t.diagnostic(`Проверены ${operations} операций и ${examples} ответов, включая 404, 422 и все конфликты 409.`)
+  assert.equal(operations, 43)
+  t.diagnostic(`Проверено операций — ${operations} и ${examples} ответов, включая 404, 422 и все конфликты 409.`)
 })
 
 test('заглушка отклоняет неверные типы, обязательные поля, время без зоны и границы чисел', async () => {
@@ -167,9 +167,9 @@ test('заглушка принимает граничные длительно�
   }
 })
 
-test('HTTP-примеры регистратора, врача и аналитика выполняются на заглушке', async t => {
+test('HTTP-примеры четырёх ролей и совместимых маршрутов выполняются на заглушке', async t => {
   let requests = 0
-  for (const role of ['registrar', 'doctor', 'analyst']) {
+  for (const role of ['patient', 'registrar', 'doctor', 'analyst', 'legacy']) {
     const source = await readFile(resolve(directory, `../examples/${role}.http`), 'utf8')
     for (const block of source.split(/^###.*$/m)) {
       const request = block.match(/^(GET|POST|PATCH|DELETE) \{\{baseUrl\}\}(.*)\r?\n([\s\S]*)/m)
@@ -185,12 +185,12 @@ test('HTTP-примеры регистратора, врача и аналити
       const response = await fetch(baseUrl + path.trim(), { method, headers, body })
       const selectedStatus = headers.Prefer?.match(/code=(\d+)/)?.[1]
       let expectedStatus = 200
-      if (method === 'POST' && ['/appointments/register-and-book', '/appointments'].includes(path.trim())) expectedStatus = 201
+      if (method === 'POST' && ['/self/register', '/self/appointments', '/appointments/register-and-book', '/appointments'].includes(path.trim())) expectedStatus = 201
       if (selectedStatus) expectedStatus = Number(selectedStatus)
       assert.equal(response.status, expectedStatus, `${role}: ${method} ${path}: ${await response.text()}`)
       requests++
     }
   }
   assert.ok(requests >= 20)
-  t.diagnostic(`Проверены ${requests} запросов из трёх файлов примеров.`)
+  t.diagnostic(`Выполнено запросов — ${requests} из пяти файлов примеров.`)
 })

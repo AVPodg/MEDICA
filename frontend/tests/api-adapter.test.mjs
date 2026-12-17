@@ -5,10 +5,11 @@ import { createServer } from 'vite'
 const server = await createServer({
   configFile: false,
   envDir: false,
+  optimizeDeps: { noDiscovery: true },
   server: { middlewareMode: true },
   appType: 'custom',
 })
-const { gateway, isDemo } = await server.ssrLoadModule('/src/data/gateway.ts')
+const { gateway, selfGateway, isDemo } = await server.ssrLoadModule('/src/data/gateway.ts')
 const { presentReport } = await server.ssrLoadModule('/src/features/reports/report-response.ts')
 const originalFetch = globalThis.fetch
 
@@ -70,4 +71,65 @@ test('initial load follows every collection page and accepts an empty clinical r
   assert.equal(data.patients.length, 201)
   assert.deepEqual(offsets, [0, 100, 200])
   assert.equal(data.appointments[0].result, null)
+})
+
+test('patient and registrar do not load staff collections or open staff pages', async () => {
+  const { sections } = await server.ssrLoadModule('/src/app/navigation.ts')
+  const pages = role => sections.filter(section => section.roles.includes(role)).map(section => section.id)
+  assert.deepEqual(pages('patient'), ['overview', 'my-visits'])
+  assert.deepEqual(pages('registrar'), ['directories'])
+  assert.deepEqual(pages('doctor'), ['dashboard', 'schedule', 'patients', 'clinical'])
+  assert.deepEqual(pages('analyst'), ['dashboard', 'schedule', 'reports'])
+  const calls = []
+  globalThis.fetch = async path => {
+    calls.push(path.split('?')[0])
+    return Response.json({ items: [], total: 0 })
+  }
+  await gateway.load('patient')
+  assert.deepEqual(calls.splice(0), ['/api/doctors', '/api/specialties'])
+  await gateway.load('registrar')
+  assert.deepEqual(calls, ['/api/doctors', '/api/specialties', '/api/diagnoses'])
+})
+
+test('self-service sends card details in the body and never supplies patientId', async () => {
+  const card = { recordNumber: 'МК-0041', birthDate: '1986-04-12' }
+  globalThis.fetch = async (path, options) => {
+    assert.equal(path, '/api/self/appointments')
+    assert.equal(options.method, 'POST')
+    assert.deepEqual(JSON.parse(options.body), { ...card, doctorId: 2, scheduledAt: '2035-01-15T10:00:00+03:00', complaint: '' })
+    return Response.json({ id: 8 })
+  }
+  await selfGateway.book(card, 2, '2035-01-15T10:00:00+03:00', '')
+})
+
+test('demo enforces own appointments and blocks overlaps for both participants', async t => {
+  const { demoSelf } = await server.ssrLoadModule('/src/data/demo.ts')
+  const { currentDay, shiftDay, atClinicTime } = await server.ssrLoadModule('/src/data/dates.ts')
+  const saved = new Map()
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value),
+  } })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  const newCard = fullName => demoSelf.register({ fullName, birthDate: '1990-01-01', phone: '' })
+  const a = await newCard('Anna')
+  const b = await newCard('Boris')
+  assert.notEqual(a.recordNumber, b.recordNumber)
+  await assert.rejects(demoSelf.identify({ ...a, birthDate: '1990-01-02' }))
+  const day = shiftDay(currentDay(), 60)
+  const start = atClinicTime(day, '10:00')
+  await demoSelf.book(a, 1, start, '')
+  const [{ id }] = await demoSelf.visits(a)
+  assert.deepEqual(await demoSelf.visits(b), [])
+  assert.equal((await demoSelf.slots(a, 2, day)).includes('10:00'), false)
+  assert.equal((await demoSelf.slots(b, 1, day)).includes('10:00'), false)
+  await assert.rejects(demoSelf.move(b, id, start))
+  await assert.rejects(demoSelf.cancel(b, id))
+  await demoSelf.move(a, id, atClinicTime(day, '11:00'))
+  await demoSelf.book(b, 1, start, '')
+  await demoSelf.cancel(a, id)
+  assert.equal((await demoSelf.visits(a))[0].status, 'cancelled')
 })

@@ -1,4 +1,5 @@
-import type { Booking, BookingTime, ClinicData, ClinicGateway, ClinicalResult, Directory, NewRecord } from './model'
+import { atClinicTime, clockTime } from './dates'
+import type { Card, SelfGateway, Booking, BookingTime, ClinicData, ClinicGateway, ClinicalResult, Directory, NewRecord } from './model'
 import { byId, ClinicError, reportPageSize } from './model'
 import { createDemoClinic } from './seed'
 import { calculateReport } from './reports'
@@ -91,8 +92,12 @@ function validateResult(clinic: ClinicData, result: ClinicalResult) {
 }
 
 export const demoGateway: ClinicGateway = {
-  async load() {
-    return readDemoClinic()
+  async load(role) {
+    const data = readDemoClinic()
+    if (role === 'patient' || role === 'registrar') {
+      return { ...data, patients: [], appointments: [], diagnoses: role === 'patient' ? [] : data.diagnoses }
+    }
+    return data
   },
   async save(directory, record, id) {
     return updateDemoClinic(clinic => saveRecord(clinic, directory, record, id))
@@ -146,5 +151,75 @@ export const demoGateway: ClinicGateway = {
   async report(id, filters, offset = 0) {
     const result = calculateReport(readDemoClinic(), id, filters)
     return { ...result, rows: result.rows.slice(offset, offset + reportPageSize) }
+  },
+}
+
+function identify(clinic: ClinicData, card: Card) {
+  const patient = clinic.patients.find(p => p.recordNumber === card.recordNumber && p.birthDate === card.birthDate)
+  if (!patient) throw new ClinicError('not_found', 'Проверьте номер медкарты и дату рождения.')
+  return patient
+}
+
+function ownFutureVisit(clinic: ClinicData, card: Card, id: number) {
+  const patient = identify(clinic, card)
+  const visit = getScheduledAppointment(clinic, id)
+  if (visit.patientId !== patient.id || Date.parse(visit.scheduledAt) <= Date.now()) invalid('Приём недоступен.')
+  return visit
+}
+
+function validSlot(scheduledAt: string, duration: number) {
+  const [hours, minutes] = clockTime(scheduledAt).split(':').map(Number)
+  return Date.parse(scheduledAt) > Date.now() && Date.parse(scheduledAt) % 1800000 === 0 &&
+    hours >= 8 && hours * 60 + minutes + duration <= 1200
+}
+
+export const demoSelf: SelfGateway = {
+  async register(input) {
+    return updateDemoClinic(clinic => {
+      let number = nextId(clinic.patients)
+      while (clinic.patients.some(p => p.recordNumber === 'МК-Д' + number)) number++
+      const record = { ...input, recordNumber: 'МК-Д' + number }
+      return { ...record, id: saveRecord(clinic, 'patients', record) }
+    })
+  },
+  async identify(card) { return identify(readDemoClinic(), card) },
+  async visits(card) {
+    const clinic = readDemoClinic()
+    const patient = identify(clinic, card)
+    return clinic.appointments.filter(v => v.patientId === patient.id).map(v => ({ ...v, result: null }))
+  },
+  async slots(card, doctorId, day, appointmentId) {
+    const clinic = readDemoClinic()
+    const patient = identify(clinic, card)
+    const visit = appointmentId === undefined ? undefined : ownFutureVisit(clinic, card, appointmentId)
+    if (visit && visit.doctorId !== doctorId) invalid('Нельзя изменить врача.')
+    const duration = visit?.duration ?? 30
+    const times = []
+    for (let i = 0; i < 24; i++) {
+      const time = String(8 + Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00')
+      const scheduledAt = atClinicTime(day, time)
+      if (!validSlot(scheduledAt, duration)) continue
+      try {
+        checkBookingTime(clinic, { scheduledAt, duration }, doctorId, patient.id, appointmentId)
+        times.push(time)
+      } catch (error) {
+        if (!(error instanceof ClinicError && ['doctor_busy', 'patient_busy'].includes(error.code))) throw error
+      }
+    }
+    return times
+  },
+  async book(card, doctorId, scheduledAt, complaint) {
+    const { id } = identify(readDemoClinic(), card)
+    if (!validSlot(scheduledAt, 30)) invalid('Выберите свободное время.')
+    await demoGateway.book({ patient: { id }, doctorId, scheduledAt, complaint, duration: 30 })
+  },
+  async move(card, id, scheduledAt) {
+    const { duration } = ownFutureVisit(readDemoClinic(), card, id)
+    if (!validSlot(scheduledAt, duration)) invalid('Выберите свободное время.')
+    await demoGateway.reschedule(id, { scheduledAt, duration })
+  },
+  async cancel(card, id) {
+    ownFutureVisit(readDemoClinic(), card, id)
+    await demoGateway.cancel(id)
   },
 }

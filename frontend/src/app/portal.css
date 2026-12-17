@@ -201,3 +201,20 @@
   .period-options { gap: 4px; }
   .period-options .button { font-size: 12px; }
 }
+
+.card-entry { max-width: 490px; margin: clamp(20px, 7vh, 85px) auto; padding: clamp(20px, 4vw, 36px); }
+.card-title, .card-bar, .visit-line, .visit-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.card-title svg { color: #00877e; }
+.card-title h1 { font-size: 25px; }
+.card-entry .tabs { padding: 0; gap: 12px; }
+.card-entry .tabs button { white-space: normal; flex: 1; padding-inline: 0; }
+.card-bar, .visit-line { padding: 18px 22px; justify-content: space-between; overflow-wrap: anywhere; }
+.card-bar small, .visit-line small { display: block; margin-top: 4px; }
+.visit-line > div:first-child { flex: 1 1 210px; }
+.visit-line > div:nth-child(2) { flex: 1 1 190px; }
+.visit-buttons { gap: 6px; }
+@media (max-width: 560px) {
+  .card-title h1 { font-size: 21px; }
+  .visit-line > div { flex-basis: 100%; }
+  .booking-title { flex-wrap: wrap; }
+}

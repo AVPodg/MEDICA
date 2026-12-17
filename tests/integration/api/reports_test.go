@@ -2,6 +2,7 @@ package api
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -29,6 +30,8 @@ func TestPostgresReports(t *testing.T) {
 		path  string
 		total float64
 	}{
+		{"/reports/weekly-workload?specialtyId=1&from=2030-01-07&to=2030-01-14", 1},
+		{"/reports/monthly-diagnoses?" + period, 3},
 		{"/reports/doctor-schedule?doctorId=1&from=2030-01-07T00:00:00Z&to=2030-01-08T00:00:00Z", 3},
 		{"/reports/patient-history?patientId=1", 9},
 		{"/reports/without-booking?asOf=2031-01-01T00:00:00Z", 1},
@@ -39,6 +42,15 @@ func TestPostgresReports(t *testing.T) {
 		{"/reports/frequent-diagnoses?specialtyId=2&from=2030-01-01T00:00:00Z&to=2030-04-01T00:00:00Z", 0},
 	} {
 		actual := requestJSON(t, "GET", report.path, "", 200)
+		separator := "?"
+		if strings.Contains(report.path, "?") {
+			separator = "&"
+		}
+		page := requestJSON(t, "GET", report.path+separator+"limit=1&offset=1", "", 200)
+		rows := actual["rows"].([]any)
+		if page["total"] != report.total || !reflect.DeepEqual(page["rows"], rows[min(1, len(rows)):min(2, len(rows))]) {
+			t.Fatal(report.path, page)
+		}
 		if actual["total"] != report.total {
 			t.Fatal(report.path, actual)
 		}
