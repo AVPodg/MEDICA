@@ -18,14 +18,13 @@ function OpenCard({ onOpen }: { onOpen: (patient: Patient) => void }) {
     setBusy(true)
     setError('')
     try {
-      const birthDate = fieldText(form, 'birthDate')
       const patient = creating
-        ? await selfGateway.register({ fullName: fieldText(form, 'fullName'), birthDate, phone: fieldText(form, 'phone') })
-        : await selfGateway.identify({ recordNumber: fieldText(form, 'recordNumber'), birthDate })
+        ? await selfGateway.register({ fullName: fieldText(form, 'fullName'), birthDate: fieldText(form, 'birthDate'), phone: fieldText(form, 'phone') })
+        : await selfGateway.identify({ recordNumber: fieldText(form, 'recordNumber') })
       onOpen(patient)
     } catch (reason) {
       setError(reason instanceof ClinicError && reason.code === 'not_found'
-        ? 'Проверьте номер медкарты и дату рождения.' : errorMessage(reason))
+        ? 'Проверьте номер медкарты.' : errorMessage(reason))
     } finally { setBusy(false) }
   }
   return <section className="panel card-entry stack">
@@ -41,18 +40,18 @@ function OpenCard({ onOpen }: { onOpen: (patient: Patient) => void }) {
     }}>
       {creating ? <Field label="ФИО"><input name="fullName" required maxLength={200} pattern=".*\S.*" /></Field>
         : <Field label="Номер медкарты"><input name="recordNumber" required maxLength={20} placeholder="МК-0001" pattern=".*\S.*" /></Field>}
-      <Field label="Дата рождения"><input name="birthDate" type="date" required max={currentDay()} /></Field>
+      {creating && <Field label="Дата рождения"><input name="birthDate" type="date" required max={currentDay()} /></Field>}
       {creating && <Field label="Телефон (необязательно)"><input name="phone" type="tel" maxLength={20} /></Field>}
       {error && <Alert message={error} />}
       <Button type="submit" disabled={busy}>{busy ? 'Подождите…' : creating ? 'Создать и открыть' : 'Открыть медкарту'}</Button>
-      <small>Учебный режим. Используйте вымышленные данные.{isDemo && !creating && ' Пример для входа — МК-0041, 12.04.1986.'}</small>
+      <small>Учебный режим. Используйте вымышленные данные.{isDemo && !creating && ' Пример для входа — МК-0041.'}</small>
     </form>
   </section>
 }
 
 export function PatientPortal(props: PortalProps) {
   const [patient, setPatient] = useState<Patient>()
-  const card = useMemo(() => patient && ({ recordNumber: patient.recordNumber, birthDate: patient.birthDate }), [patient])
+  const card = useMemo(() => patient && ({ recordNumber: patient.recordNumber }), [patient])
   if (!patient || !card) return <OpenCard onOpen={setPatient} />
   return <div className="stack">
     <section className="panel card-bar">

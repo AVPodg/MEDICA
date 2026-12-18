@@ -119,21 +119,21 @@ const httpGateway: ClinicGateway = {
 
 const httpSelf: SelfGateway = {
   register: input => request('/self/register', 'POST', input),
-  identify: card => request('/self/identify', 'POST', card),
-  async visits(card) {
-    return (await request<{ items: ClinicData['appointments'] }>('/self/appointments/list', 'POST', card)).items
+  identify: ({ recordNumber }) => request('/self/identify', 'POST', { recordNumber }),
+  async visits({ recordNumber }) {
+    return (await request<{ items: ClinicData['appointments'] }>('/self/appointments/list', 'POST', { recordNumber })).items
   },
-  async slots(card, doctorId, day, appointmentId) {
-    return (await request<{ slots: string[] }>('/self/slots', 'POST', { ...card, doctorId, day, appointmentId })).slots
+  async slots({ recordNumber }, doctorId, day, appointmentId) {
+    return (await request<{ slots: string[] }>('/self/slots', 'POST', { recordNumber, doctorId, day, appointmentId })).slots
   },
-  async book(card, doctorId, scheduledAt, complaint) {
-    await request('/self/appointments', 'POST', { ...card, doctorId, scheduledAt, complaint })
+  async book({ recordNumber }, doctorId, scheduledAt, complaint) {
+    await request('/self/appointments', 'POST', { recordNumber, doctorId, scheduledAt, complaint })
   },
-  async move(card, id, scheduledAt) {
-    await request('/self/appointments/' + id + '/reschedule', 'POST', { ...card, scheduledAt })
+  async move({ recordNumber }, id, scheduledAt) {
+    await request('/self/appointments/' + id + '/reschedule', 'POST', { recordNumber, scheduledAt })
   },
-  async cancel(card, id) {
-    await request('/self/appointments/' + id + '/cancel', 'POST', card)
+  async cancel({ recordNumber }, id) {
+    await request('/self/appointments/' + id + '/cancel', 'POST', { recordNumber })
   },
 }
 

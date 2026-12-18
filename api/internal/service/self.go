@@ -12,7 +12,7 @@ import (
 
 type SelfRepository interface {
 	CreatePatient(context.Context, model.Patient) (int64, error)
-	Identify(context.Context, string, model.Date) (model.Patient, error)
+	Identify(context.Context, string) (model.Patient, error)
 	OwnVisits(context.Context, int64) ([]model.Appointment, error)
 	OwnVisit(context.Context, int64, int64) (model.Appointment, error)
 	GetDoctor(context.Context, int64) (model.Doctor, error)
@@ -49,12 +49,11 @@ func (s Self) Register(ctx context.Context, input model.PatientInput) (model.Pat
 	return model.Patient{}, model.ErrDuplicate
 }
 
-func (s Self) Identify(ctx context.Context, number string, birth model.Date) (model.Patient, error) {
-	input := model.PatientInput{RecordNumber: &number, BirthDate: &birth}
-	if field := input.ValidateChanges(); field != "" {
-		return model.Patient{}, &model.ValidationError{Field: field}
+func (s Self) Identify(ctx context.Context, number string) (model.Patient, error) {
+	if !validation.ValidRequiredText(number, model.MaximumRecordNumberLength) {
+		return model.Patient{}, &model.ValidationError{Field: "recordNumber"}
 	}
-	return s.store.Identify(ctx, number, birth)
+	return s.store.Identify(ctx, number)
 }
 
 func (s Self) upcoming(ctx context.Context, patientID, id int64) (model.Appointment, error) {

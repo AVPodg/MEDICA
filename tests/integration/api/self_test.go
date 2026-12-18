@@ -18,13 +18,17 @@ func TestSelfContract(t *testing.T) {
 	for i := 1; i <= 3; i++ {
 		requestJSON(t, "POST", "/doctors", fmt.Sprintf(`{"specialtyId":1,"fullName":"Doctor","licenseNumber":"D%d","active":%t}`, i, i < 3), 201)
 	}
+	post("register", `{"fullName":"Missing birth date"}`, 422)
+	post("identify", `{}`, 422)
+	post("identify", `{"recordNumber":"   "}`, 422)
+	post("identify", `{"recordNumber":"UNKNOWN-CARD"}`, 404)
 	register := func(name string) string {
 		card := post("register", fmt.Sprintf(`{"fullName":"%s","birthDate":"1990-01-01"}`, name), 201)
-		key := fmt.Sprintf(`{"recordNumber":%q,"birthDate":"1990-01-01"}`, card["recordNumber"])
-		if post("identify", key, 200)["fullName"] != name {
+		key := fmt.Sprintf(`{"recordNumber":%q}`, card["recordNumber"])
+		opened := post("identify", key, 200)
+		if opened["id"] != card["id"] || opened["fullName"] != name || opened["birthDate"] != "1990-01-01" {
 			t.Fatal("wrong card")
 		}
-		post("identify", strings.Replace(key, "1990", "1991", 1), 404)
 		return key
 	}
 	a, b := register("Anna"), register("Boris")

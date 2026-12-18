@@ -91,15 +91,33 @@ test('patient and registrar do not load staff collections or open staff pages', 
   assert.deepEqual(calls, ['/api/doctors', '/api/specialties', '/api/diagnoses'])
 })
 
-test('self-service sends card details in the body and never supplies patientId', async () => {
-  const card = { recordNumber: 'МК-0041', birthDate: '1986-04-12' }
+test('self-service sends birth date only when creating a card', async () => {
+  const birthDate = '1986-04-12'
+  const recordNumber = 'МК-0041'
+  const card = { recordNumber, birthDate }
+  const scheduledAt = '2035-01-15T10:00:00+03:00'
+  const calls = []
   globalThis.fetch = async (path, options) => {
-    assert.equal(path, '/api/self/appointments')
     assert.equal(options.method, 'POST')
-    assert.deepEqual(JSON.parse(options.body), { ...card, doctorId: 2, scheduledAt: '2035-01-15T10:00:00+03:00', complaint: '' })
-    return Response.json({ id: 8 })
+    calls.push([path, JSON.parse(options.body)])
+    return Response.json({ id: 8, slots: [], items: [] })
   }
-  await selfGateway.book(card, 2, '2035-01-15T10:00:00+03:00', '')
+  await selfGateway.register({ fullName: 'Test Patient', birthDate })
+  await selfGateway.identify(card)
+  await selfGateway.slots(card, 2, '2035-01-15')
+  await selfGateway.visits(card)
+  await selfGateway.book(card, 2, scheduledAt, '')
+  await selfGateway.move(card, 8, scheduledAt)
+  await selfGateway.cancel(card, 8)
+  assert.deepEqual(calls, [
+    ['/api/self/register', { fullName: 'Test Patient', birthDate }],
+    ['/api/self/identify', { recordNumber }],
+    ['/api/self/slots', { recordNumber, doctorId: 2, day: '2035-01-15' }],
+    ['/api/self/appointments/list', { recordNumber }],
+    ['/api/self/appointments', { recordNumber, doctorId: 2, scheduledAt, complaint: '' }],
+    ['/api/self/appointments/8/reschedule', { recordNumber, scheduledAt }],
+    ['/api/self/appointments/8/cancel', { recordNumber }],
+  ])
 })
 
 test('demo enforces own appointments and blocks overlaps for both participants', async t => {
@@ -118,7 +136,8 @@ test('demo enforces own appointments and blocks overlaps for both participants',
   const a = await newCard('Anna')
   const b = await newCard('Boris')
   assert.notEqual(a.recordNumber, b.recordNumber)
-  await assert.rejects(demoSelf.identify({ ...a, birthDate: '1990-01-02' }))
+  assert.deepEqual(await demoSelf.identify({ recordNumber: a.recordNumber }), a)
+  await assert.rejects(demoSelf.identify({ recordNumber: 'UNKNOWN-CARD' }))
   const day = shiftDay(currentDay(), 60)
   const start = atClinicTime(day, '10:00')
   await demoSelf.book(a, 1, start, '')

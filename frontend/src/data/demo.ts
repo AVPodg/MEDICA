@@ -155,8 +155,8 @@ export const demoGateway: ClinicGateway = {
 }
 
 function identify(clinic: ClinicData, card: Card) {
-  const patient = clinic.patients.find(p => p.recordNumber === card.recordNumber && p.birthDate === card.birthDate)
-  if (!patient) throw new ClinicError('not_found', 'Проверьте номер медкарты и дату рождения.')
+  const patient = clinic.patients.find(p => p.recordNumber === card.recordNumber)
+  if (!patient) throw new ClinicError('not_found', 'Проверьте номер медкарты.')
   return patient
 }
 

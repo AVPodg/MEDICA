@@ -10,13 +10,12 @@ Content-Type: application/json
   "phone": ""
 }
 
-### Открыть карту по номеру и дате рождения
+### Открыть карту по номеру
 POST {{baseUrl}}/self/identify
 Content-Type: application/json
 
 {
-  "recordNumber": "МК-ABC234",
-  "birthDate": "1990-04-12"
+  "recordNumber": "МК-ABC234"
 }
 
 ### Свободное время по Москве с учётом записей врача и пациента
@@ -25,7 +24,6 @@ Content-Type: application/json
 
 {
   "recordNumber": "МК-ABC234",
-  "birthDate": "1990-04-12",
   "day": "2030-01-15",
   "doctorId": 1
 }
@@ -35,8 +33,7 @@ POST {{baseUrl}}/self/appointments/list
 Content-Type: application/json
 
 {
-  "recordNumber": "МК-ABC234",
-  "birthDate": "1990-04-12"
+  "recordNumber": "МК-ABC234"
 }
 
 ### Записаться на 30 минут с 08:00 до 20:00 МСК
@@ -45,7 +42,6 @@ Content-Type: application/json
 
 {
   "recordNumber": "МК-ABC234",
-  "birthDate": "1990-04-12",
   "doctorId": 1,
   "scheduledAt": "2030-01-15T10:00:00+03:00",
   "complaint": ""
@@ -57,7 +53,6 @@ Content-Type: application/json
 
 {
   "recordNumber": "МК-ABC234",
-  "birthDate": "1990-04-12",
   "scheduledAt": "2030-01-15T11:00:00+03:00"
 }
 
@@ -66,6 +61,5 @@ POST {{baseUrl}}/self/appointments/1/cancel
 Content-Type: application/json
 
 {
-  "recordNumber": "МК-ABC234",
-  "birthDate": "1990-04-12"
+  "recordNumber": "МК-ABC234"
 }

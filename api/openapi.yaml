@@ -24,7 +24,7 @@ tags:
 - name: Отчёты
   description: Восемь параметризованных отчётов этапа 06.
 - name: Пациент
-  description: Учебная самозапись. Номер карты и дата рождения передаются в теле запроса.
+  description: Учебная самозапись. Дата рождения обязательна при создании карты. Для работы с существующей картой передайте её номер в теле запроса.
 paths:
   /self/register:
     post:
@@ -93,7 +93,7 @@ paths:
       tags:
         - Пациент
       operationId: selfIdentify
-      summary: Открыть карту по номеру и дате рождения
+      summary: Открыть карту по номеру
       x-roles:
         - patient
       requestBody:
@@ -105,22 +105,16 @@ paths:
               additionalProperties: false
               required:
                 - recordNumber
-                - birthDate
               properties:
                 recordNumber:
                   type: string
                   maxLength: 20
                   minLength: 1
                   pattern: \S
-                birthDate:
-                  type: string
-                  format: date
-                  description: Дата рождения не позднее текущей московской даты.
             examples:
               request:
                 value:
                   recordNumber: МК-ABC234
-                  birthDate: 1990-04-12
       responses:
         "200":
           description: Успешный ответ
@@ -163,7 +157,6 @@ paths:
               additionalProperties: false
               required:
                 - recordNumber
-                - birthDate
                 - day
                 - doctorId
               properties:
@@ -172,10 +165,6 @@ paths:
                   maxLength: 20
                   minLength: 1
                   pattern: \S
-                birthDate:
-                  type: string
-                  format: date
-                  description: Дата рождения не позднее текущей московской даты.
                 day:
                   $ref: "#/components/schemas/Date"
                 doctorId:
@@ -186,7 +175,6 @@ paths:
               request:
                 value:
                   recordNumber: МК-ABC234
-                  birthDate: 1990-04-12
                   day: 2030-01-15
                   doctorId: 1
       responses:
@@ -241,22 +229,16 @@ paths:
               additionalProperties: false
               required:
                 - recordNumber
-                - birthDate
               properties:
                 recordNumber:
                   type: string
                   maxLength: 20
                   minLength: 1
                   pattern: \S
-                birthDate:
-                  type: string
-                  format: date
-                  description: Дата рождения не позднее текущей московской даты.
             examples:
               request:
                 value:
                   recordNumber: МК-ABC234
-                  birthDate: 1990-04-12
       responses:
         "200":
           description: Успешный ответ
@@ -311,7 +293,6 @@ paths:
               additionalProperties: false
               required:
                 - recordNumber
-                - birthDate
                 - doctorId
                 - scheduledAt
               properties:
@@ -320,10 +301,6 @@ paths:
                   maxLength: 20
                   minLength: 1
                   pattern: \S
-                birthDate:
-                  type: string
-                  format: date
-                  description: Дата рождения не позднее текущей московской даты.
                 doctorId:
                   $ref: "#/components/schemas/Id"
                 scheduledAt:
@@ -334,7 +311,6 @@ paths:
               request:
                 value:
                   recordNumber: МК-ABC234
-                  birthDate: 1990-04-12
                   doctorId: 1
                   scheduledAt: 2030-01-15T10:00:00+03:00
                   complaint: ""
@@ -380,7 +356,6 @@ paths:
               additionalProperties: false
               required:
                 - recordNumber
-                - birthDate
                 - scheduledAt
               properties:
                 recordNumber:
@@ -388,17 +363,12 @@ paths:
                   maxLength: 20
                   minLength: 1
                   pattern: \S
-                birthDate:
-                  type: string
-                  format: date
-                  description: Дата рождения не позднее текущей московской даты.
                 scheduledAt:
                   $ref: "#/components/schemas/Timestamp"
             examples:
               request:
                 value:
                   recordNumber: МК-ABC234
-                  birthDate: 1990-04-12
                   scheduledAt: 2030-01-15T11:00:00+03:00
       responses:
         "200":
@@ -442,22 +412,16 @@ paths:
               additionalProperties: false
               required:
                 - recordNumber
-                - birthDate
               properties:
                 recordNumber:
                   type: string
                   maxLength: 20
                   minLength: 1
                   pattern: \S
-                birthDate:
-                  type: string
-                  format: date
-                  description: Дата рождения не позднее текущей московской даты.
             examples:
               request:
                 value:
                   recordNumber: МК-ABC234
-                  birthDate: 1990-04-12
       responses:
         "200":
           description: Успешный ответ
