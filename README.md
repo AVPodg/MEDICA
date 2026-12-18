@@ -18,7 +18,6 @@
 - [Проверки](#проверки)
 - [Структура репозитория](#структура-репозитория)
 - [Документация](#документация)
-- [Участники](#участники)
 
 ## Возможности
 
@@ -430,13 +429,3 @@ compose.tools.yml  Ручной запуск инструментов и тес�
 | [Данные](docs/test-data.md) | Генерация, CSV, валидация и атомарная загрузка |
 | [Транзакции, перенос и производительность](docs/stage09/README.md) | Методики проверок и воспроизведение результатов |
 | [Планы запросов](tests/benchmark/results/performance/comparison.md) | Сравнительная таблица и полные результаты EXPLAIN |
-
-## Участники
-
-Распределение работ приведено по истории Git. Ссылки на коммиты позволяют проследить изменения.
-
-| Участник | Основные работы | Примеры коммитов |
-| --- | --- | --- |
-| Alex Podgurskiy | Compose для БД, ER-диаграмма, начальная схема и запрет пересечений | [254dc5b](https://github.com/AVPodg/MEDICA/commit/254dc5b), [fa2c144](https://github.com/AVPodg/MEDICA/commit/fa2c144), [4248bee](https://github.com/AVPodg/MEDICA/commit/4248bee) |
-| Andrey Denisov | Проверка готовности API, мигратор, интеграционные проверки в CI и переходы статусов | [4b393c8](https://github.com/AVPodg/MEDICA/commit/4b393c8), [bd32199](https://github.com/AVPodg/MEDICA/commit/bd32199), [9518333](https://github.com/AVPodg/MEDICA/commit/9518333), [4aeff3e](https://github.com/AVPodg/MEDICA/commit/4aeff3e) |
-| Иван Разводов | Операции записи и закрытия, аудит и права, отчёты, API, интерфейс, генерация и загрузка, проверка транзакций и планов | [121fd67](https://github.com/AVPodg/MEDICA/commit/121fd67), [9e35930](https://github.com/AVPodg/MEDICA/commit/9e35930), [1066859](https://github.com/AVPodg/MEDICA/commit/1066859), [228cceb](https://github.com/AVPodg/MEDICA/commit/228cceb), [947388d](https://github.com/AVPodg/MEDICA/commit/947388d), [8200c07](https://github.com/AVPodg/MEDICA/commit/8200c07) |
