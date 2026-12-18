@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	createProbe = "000001_create_probe.up.sql"
-	insertProbe = "000002_insert_probe.up.sql"
+	createProbe = "001_create_probe.up.sql"
+	insertProbe = "002_insert_probe.up.sql"
 )
 
 func TestFailedMigrationCanBeFixedAndRetried(t *testing.T) {

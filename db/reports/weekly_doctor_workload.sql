@@ -1,5 +1,3 @@
--- Нагрузка врачей специальности $1 по датам начала недели в интервале [$2, $3).
--- Читаем последнюю обновлённую сводку и сортируем врачей по месту внутри недели.
 SELECT week_start, doctor_id, doctor_name, specialty_id, specialty_name,
        total_appointments, completed_appointments, cancelled_appointments,
        cancellation_rate, booked_minutes, workload_rank

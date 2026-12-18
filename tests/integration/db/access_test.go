@@ -253,12 +253,12 @@ func TestApplicationAccess(t *testing.T) {
 		if _, err := transaction.ExecContext(operationContext, "SELECT set_config('medica.app_role', $1, true)", applicationRole()); err != nil {
 			t.Fatal(err)
 		}
-		applyFixtureSQL(t, operationContext, transaction, "000010_application_access.down.sql")
+		applyFixtureSQL(t, operationContext, transaction, "010_application_access.down.sql")
 		var allowed bool
 		if err := transaction.QueryRowContext(operationContext, "SELECT has_column_privilege($1,'public.patient','phone','UPDATE')", applicationRole()).Scan(&allowed); err != nil || allowed {
 			t.Fatalf("down left a column grant: allowed=%v, error=%v", allowed, err)
 		}
-		applyFixtureSQL(t, operationContext, transaction, "000010_application_access.up.sql")
+		applyFixtureSQL(t, operationContext, transaction, "010_application_access.up.sql")
 		if err := transaction.QueryRowContext(operationContext, `SELECT has_column_privilege($1,'public.patient','phone','UPDATE')
 			AND NOT has_column_privilege($1,'public.patient','patient_id','UPDATE')
 			AND NOT has_table_privilege($1,'public.appointment','UPDATE')`, applicationRole()).Scan(&allowed); err != nil || !allowed {

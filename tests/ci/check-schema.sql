@@ -11,7 +11,7 @@ BEGIN
         END IF;
     END LOOP;
 
-    IF NOT EXISTS (SELECT FROM schema_migrations WHERE version = 1 AND filename = '000001_init_schema.up.sql') THEN
+    IF NOT EXISTS (SELECT FROM schema_migrations WHERE version = 1 AND filename = '001_init_schema.up.sql') THEN
         RAISE EXCEPTION 'Initial schema migration was not recorded';
     END IF;
     IF has_table_privilege('medica_app', 'schema_migrations', 'INSERT') THEN

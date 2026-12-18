@@ -78,7 +78,7 @@ func TestAudit(t *testing.T) {
 	t.Run("down_and_up_preserve_domain_rows", func(t *testing.T) {
 		transaction := begin(t, operationContext, database)
 		before := snapshot(t, operationContext, transaction, "appointment", 1001)
-		applyFixtureSQL(t, operationContext, transaction, "000009_audit_appointments_prescriptions.down.sql")
+		applyFixtureSQL(t, operationContext, transaction, "009_audit_appointments_prescriptions.down.sql")
 		var removed bool
 		if err := transaction.QueryRowContext(operationContext, `
 			SELECT to_regclass('public.audit_log') IS NULL
@@ -89,7 +89,7 @@ func TestAudit(t *testing.T) {
 			t.Fatalf("down did not remove the audit objects: removed=%v, error=%v", removed, err)
 		}
 		requireJSON(t, snapshot(t, operationContext, transaction, "appointment", 1001), before)
-		applyFixtureSQL(t, operationContext, transaction, "000009_audit_appointments_prescriptions.up.sql")
+		applyFixtureSQL(t, operationContext, transaction, "009_audit_appointments_prescriptions.up.sql")
 		execute(t, operationContext, transaction, "UPDATE public.appointment SET complaint = 'After reinstall' WHERE appointment_id = 1001")
 		requireEvents(t, operationContext, transaction, "appointment", 1001, []auditEvent{
 			{"UPDATE", before, snapshot(t, operationContext, transaction, "appointment", 1001)},

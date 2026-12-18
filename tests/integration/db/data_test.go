@@ -73,10 +73,10 @@ func datasetDatabase(t *testing.T) *sql.DB {
 	}
 	t.Setenv("PGOPTIONS", "-c search_path="+schema)
 	for _, filename := range []string{
-		"000001_init_schema.up.sql", "000002_prevent_appointment_overlap.up.sql",
-		"000003_book_appointment.up.sql", "000004_register_and_book.up.sql", "000005_manage_appointment.up.sql",
-		"000006_appointment_status.up.sql", "000007_prescription_values.up.sql", "000008_close_visit.up.sql",
-		"000013_weekly_doctor_workload.up.sql",
+		"001_init_schema.up.sql", "002_prevent_appointment_overlap.up.sql",
+		"003_book_appointment.up.sql", "004_register_and_book.up.sql", "005_manage_appointment.up.sql",
+		"006_appointment_status.up.sql", "007_prescription_values.up.sql", "008_close_visit.up.sql",
+		"013_weekly_doctor_workload.up.sql",
 	} {
 		content, err := os.ReadFile(filepath.Join("../../../db/migrations", filename))
 		if err != nil {

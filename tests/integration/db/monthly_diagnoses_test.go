@@ -9,7 +9,7 @@ import (
 
 func TestMonthlyDiagnosisDynamics(t *testing.T) {
 	database := newTestSchema(t)
-	for _, migrationPattern := range []string{"000001_*.up.sql", "000002_*.up.sql", "000006_*.up.sql"} {
+	for _, migrationPattern := range []string{"001_*.up.sql", "002_*.up.sql", "006_*.up.sql"} {
 		applyMigrations(t, database, migrationPattern)
 	}
 	execSQL(t, database, `

@@ -55,4 +55,4 @@ CREATE TABLE public.schema_migrations (
 );
 
 INSERT INTO public.schema_migrations (version, filename)
-VALUES (1, '000001_init_schema.up.sql');
+VALUES (1, '001_init_schema.up.sql');

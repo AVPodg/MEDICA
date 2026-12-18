@@ -105,7 +105,7 @@ func TestHistoryLowercaseCommitAndLateFailure(t *testing.T) {
 	if err := os.CopyFS(dir, os.DirFS("../../../db/migrations")); err != nil {
 		t.Fatal(err)
 	}
-	name := "000002_prevent_appointment_overlap.up.sql"
+	name := "002_prevent_appointment_overlap.up.sql"
 	content, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestHistoryLowercaseCommitAndLateFailure(t *testing.T) {
 		t.Fatal("expected transaction wrapper")
 	}
 	writeMigration(t, dir, name, strings.TrimSuffix(script, "COMMIT;")+"commit;")
-	writeMigration(t, dir, "000016_probe.up.sql", "SELECT 1 / 0;")
+	writeMigration(t, dir, "016_probe.up.sql", "SELECT 1 / 0;")
 	snapshot := func() string {
 		var result strings.Builder
 		for _, table := range []string{"patient", "doctor", "specialty", "diagnosis", "appointment", "appointment_diagnosis", "prescription"} {
@@ -128,7 +128,7 @@ func TestHistoryLowercaseCommitAndLateFailure(t *testing.T) {
 		return result.String()
 	}
 	before := snapshot()
-	if err := runHistory(t, ctx, dir); err == nil || !strings.Contains(err.Error(), "000016_probe") || !strings.Contains(err.Error(), "22012") {
+	if err := runHistory(t, ctx, dir); err == nil || !strings.Contains(err.Error(), "016_probe") || !strings.Contains(err.Error(), "22012") {
 		t.Fatalf("expected division by zero in version 16, got %v", err)
 	}
 	var original bool

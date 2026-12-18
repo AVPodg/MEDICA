@@ -1,5 +1,3 @@
--- Назначения препарата $4 у врачей специальности $1 за период [$2, $3).
--- Фильтруем по началу приёма, возвращаем отдельную строку для каждого назначения.
 SELECT prescription.prescription_id, appointment.appointment_id, appointment.patient_id,
        doctor.doctor_id, doctor.full_name AS doctor_name, doctor.specialty_id,
        appointment.scheduled_at, prescription.medication_name, prescription.single_dose, prescription.dose_unit,

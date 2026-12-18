@@ -10,7 +10,7 @@ specialty: сохранено строк 3
     history_test.go:72: 176 original rows preserved, missing conclusions remain absent, new IDs and booking work, second upgrade rejected
 --- PASS: TestHistoryUpgradePreservesLab2 (0.18s)
 === RUN   TestHistoryConflictRollsBackSchema
-    history_test.go:85: expected migration error: 000002_prevent_appointment_overlap.up.sql: pq: could not create exclusion constraint "appointment_doctor_no_overlap" (23P01)
+    history_test.go:85: expected migration error: 002_prevent_appointment_overlap.up.sql: pq: could not create exclusion constraint "appointment_doctor_no_overlap" (23P01)
     history_test.go:97: conflicting history rejected; all 61 visits and the seven-table schema retained
 --- PASS: TestHistoryConflictRollsBackSchema (0.07s)
 PASS

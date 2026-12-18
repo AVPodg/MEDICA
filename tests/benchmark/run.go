@@ -15,7 +15,7 @@ func Run(ctx context.Context, arguments []string) error {
 	flags := flag.NewFlagSet("benchmark", flag.ContinueOnError)
 	output := flags.String("out", "", "новый или пустой каталог результатов")
 	reports := flags.String("reports", "/reports", "каталог SQL отчётов")
-	indexes := flags.String("indexes", "/migrations/000015_report_indexes.up.sql", "миграция индексов")
+	indexes := flags.String("indexes", "/migrations/015_report_indexes.up.sql", "миграция индексов")
 	scenario := flags.String("scenario", allScenarios, "сценарий: "+scenarioNames)
 	if err := flags.Parse(arguments); err != nil {
 		return err

@@ -1,5 +1,3 @@
--- Проверка целостности без параметров. Для завершённого приёма должно быть заключение.
--- NOT EXISTS оставляет только нарушения, где связанная строка отсутствует.
 SELECT appointment.appointment_id, appointment.patient_id, appointment.doctor_id, appointment.scheduled_at
 FROM appointment
 WHERE appointment.status = 'completed'

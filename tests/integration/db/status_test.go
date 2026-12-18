@@ -94,11 +94,11 @@ func TestTerminalStatusesCannotChange(t *testing.T) {
 
 func TestHistoricalCompletionRemainsReadable(t *testing.T) {
 	database := newTestSchema(t)
-	applyMigrations(t, database, "000001_*.up.sql")
+	applyMigrations(t, database, "001_*.up.sql")
 	seedVisit(t, database)
 	execSQL(t, database, completeVisit)
 
-	applyMigrations(t, database, "000006_*.up.sql")
+	applyMigrations(t, database, "006_*.up.sql")
 	var status string
 	err := database.QueryRow(`SELECT status FROM appointment LEFT JOIN medical_conclusion USING (appointment_id)
 		WHERE appointment_id = 1 AND conclusion_text IS NULL`).Scan(&status)

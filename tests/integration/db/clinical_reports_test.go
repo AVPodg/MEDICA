@@ -8,7 +8,7 @@ import (
 
 func TestClinicalReports(t *testing.T) {
 	database := newTestSchema(t)
-	for _, pattern := range []string{"000001_*.up.sql", "000002_*.up.sql", "000006_*.up.sql"} {
+	for _, pattern := range []string{"001_*.up.sql", "002_*.up.sql", "006_*.up.sql"} {
 		applyMigrations(t, database, pattern)
 	}
 	execSQL(t, database, `

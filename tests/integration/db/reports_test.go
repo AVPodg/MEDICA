@@ -11,7 +11,7 @@ import (
 
 func TestVisitReports(t *testing.T) {
 	database := newTestSchema(t)
-	applyMigrations(t, database, "000001_*.up.sql")
+	applyMigrations(t, database, "001_*.up.sql")
 	execSQL(t, database, `
 		INSERT INTO specialty (name) VALUES ('Therapy');
 		INSERT INTO doctor (specialty_id, license_number, full_name)
@@ -24,7 +24,7 @@ func TestVisitReports(t *testing.T) {
 		INSERT INTO appointment_diagnosis (appointment_id, diagnosis_id, is_primary)
 			VALUES (1, 1, true);
 	`)
-	for _, pattern := range []string{"000002_*.up.sql", "000006_*.up.sql", "000011_*.up.sql"} {
+	for _, pattern := range []string{"002_*.up.sql", "006_*.up.sql", "011_*.up.sql"} {
 		applyMigrations(t, database, pattern)
 	}
 	execSQL(t, database, `
