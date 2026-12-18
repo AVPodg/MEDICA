@@ -13,7 +13,6 @@ type selfHandler struct{ service service.Self }
 
 type selfInput struct {
 	RecordNumber  string `json:"recordNumber"`
-	BirthDate     string `json:"birthDate"`
 	DoctorID      int64  `json:"doctorId"`
 	Day           string `json:"day"`
 	AppointmentID *int64 `json:"appointmentId"`
@@ -36,18 +35,13 @@ func registerSelf(mux *http.ServeMux, self service.Self) {
 
 // Для всех действий с существующей картой ID пациента определяет сервер.
 func (h selfHandler) withCard(action selfAction, extra ...string) http.HandlerFunc {
-	fields := append([]string{"recordNumber", "birthDate"}, extra...)
+	fields := append([]string{"recordNumber"}, extra...)
 	return WithRequest(func(w http.ResponseWriter, r *http.Request) {
 		var input selfInput
 		if !ReadJSON(w, r, &input, fields) {
 			return
 		}
-		birth, err := dto.ParseDate(input.BirthDate, "birthDate")
-		if err != nil {
-			WriteError(w, err)
-			return
-		}
-		patient, err := h.service.Identify(r.Context(), input.RecordNumber, birth)
+		patient, err := h.service.Identify(r.Context(), input.RecordNumber)
 		if err != nil {
 			WriteError(w, err)
 			return

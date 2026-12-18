@@ -125,7 +125,7 @@ export interface ReportResult {
 
 export const reportPageSize = 20
 
-export type Card = Pick<Patient, 'recordNumber' | 'birthDate'>
+export type Card = Pick<Patient, 'recordNumber'>
 export interface SelfGateway {
   register(input: Omit<Patient, 'id' | 'recordNumber'>): Promise<Patient>
   identify(card: Card): Promise<Patient>

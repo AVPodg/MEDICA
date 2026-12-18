@@ -22,8 +22,8 @@ var sqlFreeSlots string
 //go:embed sql/self/change.sql
 var sqlChangeVisit string
 
-func (store *PostgresStore) Identify(ctx context.Context, number string, birth model.Date) (model.Patient, error) {
-	return scanPatient(store.database.QueryRowContext(ctx, sqlIdentify, number, birth.Time()))
+func (store *PostgresStore) Identify(ctx context.Context, number string) (model.Patient, error) {
+	return scanPatient(store.database.QueryRowContext(ctx, sqlIdentify, number))
 }
 
 func (store *PostgresStore) OwnVisit(ctx context.Context, patientID, id int64) (model.Appointment, error) {
